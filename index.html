@@ -1,0 +1,1145 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>업무분장 희망조사</title>
+<meta name="robots" content="noindex,nofollow">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-serif-kr@5/700.css">
+<!-- ================================================================
+     ★ 깃허브 + 구글 시트로 쓸 때: 아래 따옴표 안에 Apps Script 웹 앱 주소를 넣으세요.
+       (https://script.google.com/macros/s/..../exec)
+       비워 두면 이 파일을 내 컴퓨터에서 더블클릭했을 때만 시험용으로 열립니다 (제출은 그 컴퓨터에만 저장).
+     ================================================================ -->
+<script>window.UPMU_API = 'https://script.google.com/macros/s/AKfycbzNBjnq9SL7Ecro5pPV8F4PtAKePv43Z3ASM0BkrEk0PyrN1r6QBctUM72TC1Z9oOeg/exec';</script>
+<style>
+/* =========================================================
+   교무실 서식 — 종이 희망원 한 장처럼.
+   흰 종이 + 표 선 + 공문 번호(1. / 가.), 고른 순위만 붉은 인주 도장.
+   ========================================================= */
+:root{
+  --desk:#EAF0D8;        /* 연두빛 책상 */
+  --paper:#FFFFFD;       /* 서식 종이 */
+  --ink:#2C3122;         /* 글씨 — 짙은 올리브 (종이 위 13.4:1) */
+  --sub:#585F4B;         /* 보조 글씨 (6.7:1) */
+  --faint:#6A7159;       /* 흐린 글씨 (4.9:1) */
+  --rule:#414A30;        /* 굵은 표 선 */
+  --line:#C9D1B3;        /* 가는 표 선 */
+  --hair:#E5EAD6;
+  --shade:#F2F6E6;       /* 표 머리 칸 */
+  --pen:#3F6614;         /* 초록 펜 — 적어 넣은 값 (6.7:1) */
+  --btn:#4A7419;         /* 주 버튼 (흰 글씨 5.5:1) */
+  --leaf:#8DB33A;        /* 밝은 연두 — 글씨가 아닌 곳에만 */
+  --stamp:#3F6614;       /* 초록 도장 */
+  --pick:#F4F9E6;        /* 고른 칸 바탕 */
+  --err:#B3261E; --err-soft:#FBECEA;   /* 오류·필수 표시는 빨강 그대로 */
+  --ok:#3F6614;
+  --serif:"Noto Serif KR","Nanum Myeongjo","나눔명조","AppleMyungjo","Batang","바탕",serif;
+  --sans:"Pretendard Variable","Pretendard","Malgun Gothic","맑은 고딕","Apple SD Gothic Neo",sans-serif;
+  /* 이전 이름 (스크립트 안에서 씀) */
+  --brand:var(--pen); --brand-soft:var(--pick); --bad:var(--err); --bad-soft:var(--err-soft); --stamp-soft:var(--err-soft);
+  --ok-soft:var(--pick); --warn:#8A5A0C; --bg:var(--desk); --card:var(--paper); --r2:var(--stamp); --r3:var(--stamp);
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+html,body{margin:0;background:var(--desk);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;word-break:keep-all;overflow-wrap:anywhere}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--pen);outline-offset:2px}
+.app{max-width:860px;margin:0 auto;padding:0 18px 120px}
+.app.wide{max-width:1280px}
+.muted{color:var(--sub)}
+.hidden{display:none!important}
+
+/* ---------- 종이 한 장 (선생님 화면) */
+.app.paper{max-width:800px;background:var(--paper);border:1px solid #CDD5B8;margin:32px auto 130px;padding:44px 52px 56px}
+
+header.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 28px;align-items:end;padding:0 0 14px;border-bottom:3px double var(--rule)}
+header.top h1{font-family:var(--serif);font-weight:700;font-size:26px;line-height:1.35;letter-spacing:-.5px;margin:0}
+header.top .meta{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px 16px;align-items:center;color:var(--sub);font-size:13.5px}
+header.top .intro{grid-column:1/-1;margin:2px 0 0;color:var(--sub);font-size:14px;white-space:pre-line}
+/* 오른쪽 위 접수 칸 (결재란처럼) */
+.status{display:grid;grid-template-rows:auto 1fr;border:1px solid var(--rule);min-width:78px;text-align:center;font-size:13px;background:#fff}
+.status b{font-weight:600;border-bottom:1px solid var(--rule);padding:2px 8px;background:var(--shade)}
+.status span{display:grid;place-items:center;padding:8px 10px;font-weight:700;color:var(--pen)}
+.status.closed span{color:var(--err)}
+.toprow{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:14px 0 0;font-size:13.5px}
+
+/* ---------- 큰 항목 */
+.card{background:var(--paper);border:1px solid #CDD5B8;border-radius:4px;padding:18px 20px;margin-bottom:14px}
+.card > h2{font-size:17px;margin:0 0 2px;display:flex;align-items:center;gap:6px}
+.paper .card{background:none;border:0;border-radius:0;padding:0;margin:38px 0 0}
+.paper .card > h2{font-size:17.5px;font-weight:700;padding-bottom:8px;border-bottom:2px solid var(--rule);margin:0}
+.card > h2 .no{font-variant-numeric:tabular-nums;min-width:1.4em}
+
+/* ---------- 질문 한 줄: 왼쪽 항목명 | 오른쪽 기재란 */
+.q{padding:13px 0;border-bottom:1px solid var(--hair)}
+.q > .t{display:block;font-weight:600;margin-bottom:6px}
+.paper .q{display:grid;grid-template-columns:128px minmax(0,1fr);column-gap:24px;align-items:start}
+.paper .q > *{grid-column:2}
+.paper .q > .t{grid-column:1;grid-row:1/span 12;margin:0;padding-top:8px;font-size:14.5px;line-height:1.45}
+.q .req{color:var(--err);margin-left:2px}
+.err{color:var(--err);font-size:13px;font-weight:600;margin-top:6px;display:none}
+.q.bad .err{display:block}
+.q.bad input.f,.q.bad select.f,.q.bad textarea.f{border-color:var(--err);background:#FFF9F8}
+.note{color:var(--sub);font-size:13.5px;margin:4px 0 6px}
+
+input.f,select.f,textarea.f{border:1px solid #A8B193;border-radius:3px;padding:8px 10px;background:#fff;width:100%;max-width:340px;min-height:40px}
+textarea.f{max-width:none;min-height:96px;resize:vertical;line-height:1.55}
+input.f:focus,select.f:focus,textarea.f:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 3px rgba(120,165,45,.22)}
+input.f::placeholder,textarea.f::placeholder{color:#9EA58C}
+input.num{width:72px;text-align:right}
+.inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* 설명(ⓘ) */
+.ib{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:1px solid #A8B193;background:#fff;color:var(--sub);
+  font:italic 700 11.5px/1 Georgia,"Times New Roman",serif;cursor:pointer;margin-left:6px;padding:0;vertical-align:1px;flex:none}
+.ib:hover{border-color:var(--ink);color:var(--ink)}
+.ib.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.q .d,.tipbox{display:none;font-size:13.5px;color:var(--sub);background:var(--shade);border-left:3px solid var(--line);padding:8px 12px;margin:2px 0 10px;white-space:pre-line;line-height:1.6}
+.q.showd > .d,.tipbox.on{display:block}
+.paper .card > .tipbox{margin-top:10px}
+
+/* ---------- 네모 체크 (성별, 과목) */
+.seg{display:flex;flex-wrap:wrap;gap:6px 22px;padding-top:4px}
+.seg button,.chip.sel1{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:5px 0;cursor:pointer;font-weight:500;color:var(--ink);text-align:left}
+.seg button::before,.chip.sel1::before{content:"";flex:none;width:18px;height:18px;border:1.5px solid #7F876C;border-radius:2px;background:#fff;
+  display:inline-grid;place-items:center;font:700 13px/1 var(--sans);color:#fff}
+.seg button.on::before,.chip.sel1.on::before{content:"✓";background:var(--btn);border-color:var(--btn)}
+.seg button.on,.chip.sel1.on{font-weight:700}
+.chip.box.sel1,.chip.box.sel1.on{flex-direction:row;justify-content:flex-start;text-align:left;min-height:0;padding:5px 0;border:0;background:none}
+
+/* ---------- 순위 고르기 */
+.chips{display:flex;flex-wrap:wrap;gap:7px}
+.chips.grid{display:grid;gap:8px;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr))}
+.chips.auto{display:grid;gap:8px;grid-template-columns:repeat(auto-fill,minmax(var(--min,130px),1fr))}
+.chips.grid,.chips.auto{padding:12px 12px 0 0;margin:-12px -12px 0 0}      /* 도장이 모서리 밖으로 나가도 잘리지 않게 */
+.chip{position:relative;border:1px solid #A8B193;background:#fff;border-radius:3px;padding:8px 12px;cursor:pointer;font-weight:600;color:var(--ink)}
+.chip:hover{border-color:var(--ink)}
+.chip.box{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;min-height:58px;padding:10px 8px;line-height:1.35}
+.chip.box.on{border:1.5px solid var(--pen);padding:9.5px 7.5px;background:var(--pick)}
+.chip .st{display:block;font-size:12px;font-weight:400;color:var(--faint);margin-top:3px}
+/* 1·2·3 — 붉은 인주 도장 */
+.chip .rk{position:absolute;top:-12px;right:-10px;width:32px;height:32px;border-radius:50%;display:grid;place-items:center;
+  border:2px solid var(--stamp);color:var(--stamp);background:rgba(255,255,255,.9);font:800 15px/1 var(--sans);transform:rotate(-12deg);pointer-events:none}
+.chip .rk.new{animation:stamp .16s ease-out}
+@keyframes stamp{from{transform:rotate(-12deg) scale(1.45);opacity:0}to{transform:rotate(-12deg) scale(1);opacity:1}}
+/* 고른 순서 — 작은 표 */
+.slots{display:grid;grid-template-columns:repeat(var(--cols,3),minmax(0,1fr));border:1px solid var(--rule);margin-top:14px;background:#fff}
+.slot{border-left:1px solid var(--line);padding:0 10px 8px;color:#AAB196;font-size:14px;line-height:1.35;min-width:0}
+.slot:first-child{border-left:0}
+.slot b{display:block;margin:0 -10px 7px;padding:3px 10px;background:var(--shade);border-bottom:1px solid var(--line);font-size:12.5px;font-weight:600;color:var(--sub);white-space:nowrap}
+.slot.filled{color:var(--pen);font-weight:700}
+.mini{font-size:13px;color:var(--sub);background:none;border:0;cursor:pointer;text-decoration:underline;text-underline-offset:3px;padding:0}
+.mini:hover{color:var(--ink)}
+.flash{font-size:13px;color:var(--warn);font-weight:600;margin-top:8px}
+
+/* 핵심 질문 — 굵은 테두리 칸 */
+.paper .q.main{display:block;border:2px solid var(--rule);background:#FBFDF5;padding:16px 18px 14px;margin:18px 0 4px}
+.paper .q.main > .t{padding:0;margin:0 0 14px;font-size:16.5px;font-weight:700}
+.paper .q.main .d{margin-top:-6px}
+
+/* 세부 질문 — 가. 나. 다. */
+.subs-head{margin:30px 0 0;font-weight:700;font-size:15.5px}
+.sub{border-left:1px solid var(--rule);margin:18px 0 0;padding:0 0 2px 18px}
+.sub-h{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-weight:700;font-size:15.5px;padding-bottom:4px}
+.sub-h .ga{font-family:var(--serif);font-weight:700}
+.sub .q:last-child{border-bottom:0}
+.paper .sub .q{grid-template-columns:112px minmax(0,1fr)}
+.rkpill{font-size:12.5px;font-weight:700;padding:0 6px;border:1.5px solid #BCC3A8;border-radius:3px;color:var(--faint);line-height:1.6}
+.rkpill.r1,.rkpill.r2,.rkpill.r3{border-color:var(--stamp);color:var(--stamp)}
+
+/* ---------- 업무 고르기 */
+.duty{display:grid;grid-template-columns:52px minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;margin-bottom:10px}
+.duty .lab{font-weight:700}
+.duty select.f,.duty input.f{max-width:none}
+.duty.dup select.f,.duty.dup input.f{border-color:var(--err);background:var(--err-soft)}
+.duty .full{grid-column:2/-1}
+.duty .gname{font-weight:600}
+.duty.g{grid-template-columns:150px minmax(0,1fr)}
+.duty.g .full{grid-column:2/-1}
+.tdesc{font-size:13px;color:var(--sub);background:var(--shade);border-left:3px solid var(--line);padding:7px 11px;white-space:pre-line;line-height:1.6}
+.gwrap .muted{padding-top:8px;font-size:14px}
+
+/* 붙임: 업무 분장(안) */
+details.plan{margin:16px 0 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+details.plan > summary{cursor:pointer;padding:9px 2px;font-weight:600;color:var(--pen)}
+details.plan[open] > summary{border-bottom:1px solid var(--hair)}
+details.plan .pd{padding:6px 2px 10px}
+details.plan .pdh{font-weight:700;margin:10px 0 6px;display:flex;gap:8px;align-items:center}
+details.plan .pt{display:grid;grid-template-columns:140px minmax(0,1fr);gap:10px;margin-bottom:6px}
+details.plan .pt b{font-size:13.5px;padding-top:7px;font-weight:600}
+
+/* 제출 전 확인 */
+.review table.sum{margin-top:14px}
+.review .empty{color:var(--err);font-size:13.5px}
+.okbox{display:flex;align-items:flex-start;gap:12px;margin:18px 0 0;padding:14px 16px;border:2px solid var(--rule);background:#FBFDF5;cursor:pointer;font-weight:700;font-size:15.5px;line-height:1.5}
+.okbox input{width:22px;height:22px;margin:1px 0 0;accent-color:var(--btn);flex:none}
+.okbox small{display:block;font-weight:400;font-size:13px;color:var(--sub);margin-top:2px}
+.q.bad .okbox{border-color:var(--err)}
+.review .q{display:block;border:0;padding:0}
+/* 복무 체크 */
+.checks label{display:flex;align-items:center;gap:9px;padding:5px 0;cursor:pointer}
+.checks input[type=checkbox]{width:18px;height:18px;accent-color:var(--btn);margin:0}
+.checks .etc{white-space:nowrap}
+.checks .etcin{flex:1;min-width:0;max-width:300px}
+
+/* ---------- 단추 */
+.btn{border:1px solid #A8B193;background:#fff;border-radius:3px;padding:8px 14px;cursor:pointer;font-weight:600;white-space:nowrap;color:var(--ink)}
+.btn:hover{border-color:var(--ink)}
+.btn.primary{background:var(--btn);border-color:var(--btn);color:#fff}
+.btn.primary:hover{background:#3B5D12;border-color:#3B5D12}
+.btn.primary:disabled{background:#A9BE86;border-color:#A9BE86;cursor:not-allowed}
+.btn.danger{color:var(--err)}
+.btn.sm{padding:4px 10px;font-size:13px}
+.btn.big{padding:12px 30px;font-size:16px}
+
+/* 아래 제출 줄 */
+.bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #CDD5B8;z-index:5}
+.bar .in{max-width:800px;margin:0 auto;padding:12px 24px;display:flex;align-items:center;gap:18px}
+.prog{flex:1;min-width:0}
+.prog .tx{font-size:13.5px;color:var(--sub);margin-bottom:6px}
+.prog .tr{height:4px;background:var(--hair)}
+.prog .tr i{display:block;height:100%;background:var(--leaf);width:0;transition:width .2s}
+
+/* ---------- 확인 창 */
+.modal-bg{position:fixed;inset:0;background:rgba(44,49,34,.5);display:none;align-items:flex-start;justify-content:center;padding:40px 14px;z-index:20;overflow:auto}
+.modal-bg.on{display:flex}
+.modal{background:#fff;border:1px solid var(--rule);border-radius:3px;max-width:640px;width:100%;padding:24px 26px}
+.modal h3{margin:0 0 8px;font-family:var(--serif);font-size:19px}
+.modal .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;align-items:center}
+.modal .fld{margin:10px 0}
+.modal .fld label{display:block;font-weight:600;font-size:13px;margin-bottom:4px}
+table.sum{width:100%;border-collapse:collapse;font-size:14px;border-top:2px solid var(--rule);border-bottom:1px solid var(--rule)}
+table.sum th,table.sum td{border-top:1px solid var(--line);padding:7px 10px;text-align:left;vertical-align:top}
+table.sum th{width:150px;color:var(--sub);font-weight:600;background:var(--shade)}
+
+/* ---------- 접수 완료 — 도장 */
+.done-box{text-align:center;padding:26px 10px 10px}
+.seal{width:118px;height:118px;margin:0 auto 18px;border:3px solid var(--stamp);border-radius:50%;color:var(--stamp);display:grid;place-content:center;gap:2px;
+  transform:rotate(-9deg);animation:stamp .2s ease-out;box-shadow:inset 0 0 0 3px #fff,inset 0 0 0 4.5px var(--stamp)}
+.seal b{font:700 30px/1 var(--serif);letter-spacing:4px;padding-left:4px}
+.seal span{font-size:11.5px;font-weight:700;font-variant-numeric:tabular-nums}
+.done-box h2{font-family:var(--serif);font-size:21px;margin:0 0 6px;justify-content:center}
+.code{font-weight:700;letter-spacing:2px;color:var(--pen);font-variant-numeric:tabular-nums}
+.banner{padding:10px 14px;margin:18px 0 0;font-weight:500;border-left:3px solid}
+.banner.info{background:var(--shade);border-color:var(--leaf);color:var(--ink);font-size:14px}
+.banner.bad{background:var(--err-soft);border-color:var(--err);color:var(--err);font-weight:600}
+.toast{position:fixed;left:50%;top:18px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:10px 18px;border-radius:3px;font-weight:600;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none;max-width:calc(100vw - 32px)}
+.toast.on{opacity:1}
+
+/* ---------- 관리 페이지 */
+.tabs{display:flex;gap:0;border:1px solid #A8B193;border-radius:3px;overflow:hidden;background:#fff;flex-wrap:wrap}
+.tabs button{border:0;background:none;padding:8px 16px;cursor:pointer;color:var(--sub);font-weight:600}
+.tabs button + button{border-left:1px solid #A8B193}
+.tabs button.on{background:var(--btn);color:#fff}
+.ahead{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:22px 0 14px}
+.ahead h1{font-family:var(--serif);font-size:21px;margin:0}
+.ahead .status{display:inline-grid}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.spacer{flex:1}
+.kpis{display:flex;gap:0;flex-wrap:wrap;margin-bottom:14px;background:#fff;border:1px solid #CDD5B8}
+.kpi{padding:12px 20px;min-width:150px;border-right:1px solid var(--hair)}
+.kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:13px;color:var(--sub)}
+.tbl-wrap{overflow:auto;background:#fff;border:1px solid #CDD5B8}
+table.grid{border-collapse:collapse;width:100%;font-size:13.5px}
+table.grid th,table.grid td{border-bottom:1px solid var(--hair);padding:8px 10px;text-align:left;vertical-align:top;white-space:nowrap}
+table.grid thead th{background:var(--shade);position:sticky;top:0;font-size:13px;color:var(--sub);z-index:1;border-bottom:1px solid var(--rule)}
+table.grid tbody tr:hover{background:var(--pick);cursor:pointer}
+table.grid td.wrap{white-space:normal;min-width:180px}
+table.cmp{border-collapse:collapse;width:100%;font-size:13.5px;background:#fff}
+table.cmp th,table.cmp td{border:1px solid var(--line);padding:7px 9px;vertical-align:top;text-align:left}
+table.cmp thead th{background:var(--shade);color:var(--sub);font-size:13px}
+table.cmp td.n{text-align:center;font-weight:700;width:64px;font-variant-numeric:tabular-nums}
+table.cmp td.names{font-size:12.5px;color:var(--sub);min-width:140px}
+table.cmp td.over{background:var(--err-soft);color:var(--err)}
+table.cmp tr.dept th{background:#EDF2DE;color:var(--ink);text-align:left}
+.pill{display:inline-block;font-size:12px;padding:0 7px;border:1px solid var(--line);border-radius:3px;color:var(--sub);margin:1px 3px 1px 0}
+.set-grid{display:grid;grid-template-columns:180px minmax(0,1fr);gap:12px 16px;align-items:start}
+.set-grid > label{font-weight:700;padding-top:8px}
+.set-grid .f{max-width:none}
+.ed-dept{border:1px solid var(--line);margin-bottom:-1px;background:#fff}
+.ed-dept > summary{cursor:pointer;padding:9px 12px;font-weight:700}
+.ed-dept .in{padding:4px 12px 12px}
+.ed-row{display:grid;grid-template-columns:150px 70px minmax(0,1fr) 34px;gap:6px;margin-bottom:6px;align-items:start}
+.ed-row textarea.f{min-height:54px;font-size:13px}
+.login{max-width:360px;margin:14vh auto;background:#fff;border:1px solid var(--rule);padding:28px}
+.login h1{font-family:var(--serif);font-size:20px;margin:0 0 16px}
+
+
+/* ---------- 휴대폰 */
+@media (max-width:640px){
+  html,body{font-size:15px}
+  body{background:var(--paper)}
+  .app{padding:0 14px 110px}
+  .app.paper{margin:0;border:0;padding:22px 16px 110px}
+  header.top{grid-template-columns:minmax(0,1fr) auto;gap:6px 14px}
+  header.top h1{font-size:21px}
+  .status{min-width:64px;font-size:12px}
+  .paper .card{margin-top:30px}
+  .paper .q,.paper .sub .q{display:block;padding:14px 0}
+  .paper .q > .t{padding:0;margin:0 0 8px}
+  input.f,select.f,textarea.f{font-size:16px;max-width:none}       /* 아이폰에서 칸을 눌러도 확대되지 않게 */
+  input.num{width:80px}
+  .paper .q.main{padding:14px 12px 12px;margin-top:16px}
+  .sub{padding-left:12px}
+  .chips.auto{--min:120px}
+  .chip.box{min-height:56px;font-size:14.5px}
+  .slot{padding:0 8px 7px;font-size:13.5px}.slot b{margin:0 -8px 6px;padding:3px 8px}
+  .duty,.duty.g{grid-template-columns:minmax(0,1fr);gap:6px;margin-bottom:16px}
+  .duty .full,.duty.g .full{grid-column:1/-1}
+  details.plan .pt{grid-template-columns:1fr;gap:2px}
+  table.sum th{width:92px}
+  table.sum th,table.sum td{padding:7px 7px}
+  .bar .in{padding:10px 14px;gap:12px}
+  .btn.big{padding:11px 20px}
+  .modal-bg{padding:12px 8px}.modal{padding:18px 14px}
+  .set-grid{grid-template-columns:1fr}.set-grid > label{padding-top:0}
+}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media print{
+  body{background:#fff}
+  .noprint,.bar,.toolbar,.tabs{display:none!important}
+  .app.paper{border:0;margin:0;padding:0}
+  .card,.tbl-wrap{border:0;padding:0}
+  .app{padding-bottom:0}
+}
+</style>
+</head>
+<body>
+<script id="embedded" type="application/json">null</script>
+<div class="app" id="app"></div>
+<div class="modal-bg" id="modal"><div class="modal" id="modalBody"></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+/* =================================================================== 공통 */
+let EMB = null;
+try { EMB = JSON.parse(document.getElementById('embedded').textContent); } catch (e) {}
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'class') el.className = v;
+    else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'html') el.innerHTML = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(c));
+  return el;
+}
+async function api(payload) {
+  if (DEMO) return mockApi(JSON.parse(JSON.stringify(payload)));
+  try {
+    // 구글 Apps Script는 Content-Type 을 붙이지 않아야(text/plain) 다른 주소(깃허브)에서 바로 받을 수 있음
+    const r = GAS ? await fetch(GAS, {method: 'POST', body: JSON.stringify(payload)})
+                  : await fetch('/api', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)});
+    return await r.json();
+  } catch (e) {
+    return {ok: false, error: GAS ? '구글 시트 서버에 연결하지 못했습니다. 인터넷 연결을 확인하고 잠시 뒤 다시 시도해 주세요.'
+                                  : '서버에 연결하지 못했습니다. 서버 컴퓨터가 켜져 있는지 확인해 주세요.'};
+  }
+}
+let toastT;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), 2200); }
+function openModal(node) { const b = $('#modalBody'); b.innerHTML = ''; b.append(node); $('#modal').classList.add('on'); }
+function closeModal() { $('#modal').classList.remove('on'); }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
+const fmtCareer = c => c && c.y !== '' && c.y != null ? `${c.y}년 ${c.m || 0}개월` : '';
+const fmtAt = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? iso : `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
+const dutyText = d => d && d.dept ? `${d.dept} - ${d.task}${d.etc ? ' (직접 입력)' : ''}` : '';
+/* 「1학년부」 ↔ 「1학년 담임」 처럼 이름이 짝이 되는 부서는 담임 학년의 학년부(담임업무)로 씀 */
+const gradeDeptOf = (s, g) => s.duties.find(d => d.dept.endsWith('부') && d.dept.slice(0, -1) + ' 담임' === g);
+const linkedDepts = s => new Set(s.grades.map(g => gradeDeptOf(s, g)).filter(Boolean).map(d => d.dept));
+const gradeText = (a, sep) => (a.gradeRank || []).map((g, i) => { const t = (a.gradeDuty || {})[g];
+  return `${i+1}희망 ${g}` + (t && t.task ? ` — ${t.task}${t.etc ? ' (직접 입력)' : ''}` : ''); }).join(sep);
+
+function summaryRows(a, years) {
+  return [
+    ['성명', a.name], ['성별', a.gender], ['생년월일', a.birth], ['휴대전화', a.phone], ['과목', a.subject],
+    ['총 경력', fmtCareer(a.careerTotal)], ['본교 근무경력', fmtCareer(a.careerHere)],
+    ...years.map(y => [`${y}년 담당 업무`, (a.past || {})[y]]),
+    ['희망 유형 순위', (a.typeRank || []).map((x, i) => `${i+1}순위 ${x}`).join('  ·  ')],
+    ['부장 희망 부서', (a.headRank || []).length ? a.headRank.map((x, i) => `${i+1}희망 ${x}`).join('  ·  ') : '(희망 안 함)'],
+    ['담임 학년 · 학년부 업무 희망', gradeText(a, '\n')],
+    ['부장·담임 외 희망 업무', (a.dutyRank || []).map((d, i) => d && d.dept ? `${i+1}순위 ${dutyText(d)}` : '').filter(Boolean).join('\n')],
+    ['예정 복무', [...(a.service || []), a.serviceEtc ? `기타: ${a.serviceEtc}` : ''].filter(Boolean).join(', ') || '없음'],
+    ['기타 의견', a.opinion || ''],
+  ];
+}
+function summaryTable(a, years, markEmpty = false) {
+  const t = h('table', {class: 'sum'});
+  for (const [k, v] of summaryRows(a, years)) t.append(h('tr', {}, h('th', {}, k),
+    h('td', {style: 'white-space:pre-line'}, v || (markEmpty && k !== '기타 의견' ? h('span', {class: 'empty'}, '아직 적지 않았어요') : ''))));
+  return t;
+}
+
+/* =================================================================== 미리보기 모드 (서버 없이 파일만 열었을 때)
+   - 제출·설정은 이 컴퓨터 브라우저(localStorage)에만 저장됩니다.
+   - 서버에서 열면 이 부분은 쓰이지 않습니다. */
+const PLAN_2027 = [{"dept": "교무기획부", "headDesc": "부서 업무 총괄\n인사자문위원회 조직·운영\n교육과정 학사 운영 총괄\n교사 워크숍 추진\n학교 각종 규정 관리\n학교행사 총괄(입학식, 교육과정설명회, 졸업식 등)\n동창회 관련 업무\n양산진로진학박람회(길) 협조", "tasks": [{"name": "기획1", "cap": 0, "desc": "교무기획부 공문·예산\n교육계획서 수립·작성\n주간업무계획 관리\n교원성과급 업무\n대학수학능력시험 시험장 운영\n인사자문위원회 간사\n학교행사 추진(입학식, 교육과정설명회, 졸업식, 나라사랑 헌화행사 등)\n졸업 진급 평가 업무\n특근매식비 신청\n부서 행사자료 홈페이지·쿨박스 탑재\n학교평가"}, {"name": "기획2", "cap": 0, "desc": "교원자격연수·인사기록변경\n청렴, 교권보호\n학교 행사 보조\n교사 워크숍\n장학생, 장학금\n학교 정보공시\n교원 표창\n미배정 공문 처리"}, {"name": "학적", "cap": 0, "desc": "학적 업무 전반(전출입, 학적변동 등)\n고입전형 업무\n신입생 모집 설명회 관련 업무\n입학, 진급 업무"}, {"name": "NEIS", "cap": 0, "desc": "나이스 업무 총괄\n학생부출력물관리·정정대장 관리\n학교생활기록부 업무 전반\n학부모서비스 업무 처리\n전자인증서 관리\n학생 수상 관련업무\n학교권한관리위임(나이스 위임 분장)\n졸업대장 업무"}]}, {"dept": "교육연구부", "headDesc": "부서 업무 총괄(전문적학습공동체, 자율학교 등)\n양산진로진학박람회(길) 협조\n학부모회 조직·운영, 연수", "tasks": [{"name": "기획", "cap": 0, "desc": "교육연구부 공문·예산\n정책공모사업 (일괄, 학교자율) 신청\n수업나눔의 날 운영\n전문적학습공동체 업무\n법정꾸러미 연수 총괄(안전,청렴,다문화 등)\n학부모 공개수업 운영\n교원직무 연수 관련 업무\n교원역량개발지원\n공간혁신 관련 공문 접수, 처리\n부서 행사자료 홈페이지·쿨박스 탑재"}, {"name": "사서", "cap": 0, "desc": "도서관 운영 전반\n독서 관련 업무 추진\n인문(독서)사회 융합프로젝트 운영\n독서도우미 관리\n독서 동아리 운영(교사, 학생)\n독서지원시스템 관리\n교과서 업무·배부\n독서 행사·학교도서관 행사 주관\n디지털교과서 선정, 주문, 정산 등"}]}, {"dept": "교육과정부", "headDesc": "부서 업무 총괄\n교육과정 편성·운영\n교육과정위원회 조직·운영\n연간 학사일정 계획\n창의적 체험활동\n교사 정현원 협조\n양산진로진학박람회(길) 협조", "tasks": [{"name": "기획", "cap": 0, "desc": "교육과정부 공문·예산\n학생 선택형 교육과정 편성·운영\n교육과정위원회 간사\n공동교육과정(학교연합/온라인)\n부서 행사자료 홈페이지·쿨박스 탑재"}, {"name": "고교학점제", "cap": 0, "desc": "고교학점제 예산\n과목 개설 설명회, 프로그램 운영\n공교육 정상화, 선행학습 관련 연수 실시\n교육과정 이수지도(온라인 보충과정 등)"}, {"name": "일과", "cap": 0, "desc": "시간표 작성 관리(수능감독 포함)\n결강/보강/대강 관리(NEIS업무)\n수업시수확보관리(월별 통계 작성 제출)\n학사달력 제작"}]}, {"dept": "학습지원부", "headDesc": "부서 업무 총괄\n기숙사 관리 총괄(기숙사 학생선발, 운영, 사감 관리, 기숙사 운영위원회 등)", "tasks": [{"name": "기획", "cap": 0, "desc": "방과후학교 업무(시 보조금)\n기숙사 운영위원회 간사\n누리교실, 두드림, 멘토링 사업(교육청)\n학업성취도평가\n학업지원대상(기초학력) 선정\n부교재 선정 관련 업무\n학업성취도평가 총괄\n최소성취수준보장지도 프로그램 협조\n부서 행사자료 홈페이지·쿨박스 탑재"}, {"name": "영양1", "cap": 0, "desc": "식재료 검수·식단 관리\n급식 관련 공문 처리\n급식 운영 지도점검\n급식종사자 인력 관리\n조리장 위생 안전 관리"}, {"name": "영양2", "cap": 0, "desc": "식재료 검수·식단 작성\n급식 수급 계획수립\n조리 과정 지도\n영양 관리·영양표시제 관리\n저소득층 학교 급식비 지원심사"}]}, {"dept": "교육평가부", "headDesc": "부서 업무 총괄\n학업성적관리위원회 운영\n최소성취수준보장지도·미이수과정 운영", "tasks": [{"name": "기획", "cap": 0, "desc": "교육평가부 공문·예산\n학업성적관리 업무(규정관리)\n학업성적관리위원회 간사\n평가 연수\n부서 행사자료 홈페이지·쿨박스 탑재"}, {"name": "평가", "cap": 0, "desc": "학업성적관리 업무 전반\n정기 시험 시간표 및 감독표 운영\nOMR 카드 리딩·학생 답안지 관리\n평가 서류 관리\n평가실·시험물품 관리"}]}, {"dept": "정보과학부", "headDesc": "부서 업무 총괄\n디지털기반 교육혁신 직무연수 총괄\n학생 스마트 단말기 총괄\nS/W 구매·관리", "tasks": [{"name": "기획", "cap": 0, "desc": "정보 관련 공문서 처리\n개인정보·정보보안\n사이버보안점검의 날\n저소득층 자녀 정보화 지원\n디지털기반 교육혁신 직무연수 운영\n정보화기기 관리·유지보수 지원\n학교 과학 업무\n환경, 에너지 절약 업무(환경의 날)\n리로스쿨 관리\n부서행사자료 홈페이지·쿨박스 탑재"}, {"name": "방송&스마트기기", "cap": 0, "desc": "방송 담당(방송부, 방송실 기자재 관리)\n학교 행사 지원(영상, 음향)\n학교 행사 영상 촬영, 편집\n학교 누리집 관리자\n스마트기기(아이북 학교계정 관리) 관련 업무\n꿈나르미 메신저/쿨메신저 관리\nAI 디지털교과서 (계정, 기기 관리)\n리로스쿨 관리\n미래교육(학생대상) 연수 등 공문 처리"}]}, {"dept": "인성안전부", "headDesc": "부서 업무 총괄(학교폭력 책임교사, 교문지도 등)\n학교 행사 질서 지도\n학생, 학부모 상담·고충 처리\n학생맞춤통합지원 총괄", "tasks": [{"name": "기획", "cap": 0, "desc": "인성안전부 공문·예산\n학생생활규정 관리\n학생자치회 (간부수련회, 수능장도식)\n교내·외 생활지도 계획\n모범학생 표창(5월, 11월)\n학생비상연락망, 학생 사진첩, 학생증, 명찰\n학생인권\n출결 총괄 (내교 통지서, 미인정결석학생관리)\n학생체험활동(국내외여행)\n관내 연합교외생활 지도·협의회 주관\n습득물 처리\n부서 행사자료 홈페이지·쿨박스 탑재\n학교폭력 예방 교육활동"}, {"name": "선도", "cap": 0, "desc": "학생선도위원회 운영(간사)\n회복적생활교육\n불법촬영카메라 관련 업무\nCCTV 운용\n불우이웃돕기·성금\n학교폭력예방 교육 활동"}, {"name": "학교폭력", "cap": 0, "desc": "학교폭력 담당\n학교폭력 전담기구 구성·운영\n학교폭력 조치사항 관리·운영\n학교폭력 승진 가산점 업무\n사이버폭력 예방교육\n더 사랑한 데이\n가정폭력/아동학대\n학교폭력 예방교육·캠페인"}, {"name": "안전, 학맞통", "cap": 0, "desc": "학교 안전\n학생맞춤통합지원담당\n선도, 교권 조치사항 관리·운영\n교복(교복 선정 위원회 등)\n배움터 지킴이 업무\n교문, 급식 지도계획(교원)\n안전우산 관리"}, {"name": "상담", "cap": 0, "desc": "상담업무전반\n꿈키움교실 운영\n생명존중 교육\n교사와 학생의 멘토링 시스템 관리\n학업중단예방 교육·업무\n정서행동 검사 담당(1차,2차)\n긴급복지 관련 협조"}, {"name": "보건", "cap": 0, "desc": "보건실 운영\n보건 관련 교육\n학생건강기록부관리\n성교육(학생, 학부모, 교직원)\n약물 오남용 관련 업무\n흡연 예방 교육(금연 클리닉 등)·지도(흡연 예산)\n심폐소생술·응급 처치\n양성평등교육\n감염병 관리"}]}, {"dept": "진로환경부", "headDesc": "부서 업무 총괄\n진학정보자료 관리·취합\n진로 행사 총괄(체험, 캠프, 특강 등)\n양산진로진학박람회(길) 총괄\n교육과정설명회 협조\n진학컨설팅 운영", "tasks": [{"name": "기획1", "cap": 0, "desc": "봉사활동 업무\n그린스쿨 봉사단 운영\n교실 환경 미화\n교내 청소 총괄(청소지도, 구역배정, 물품관리)\n교육기부\n행복마을학교 관련 업무(동헌가는 길)\n양산진로진학박람회(길) 운영\n부서 행사자료 홈페이지·쿨박스 탑재"}, {"name": "동아리 축제", "cap": 0, "desc": "학생 동아리(창체, 자율) 조직·운영\n학교 축제계획 수립·주관\n교육기부\n다문화, 평생교육\n학예"}, {"name": "체육 교기", "cap": 0, "desc": "중심고등학교 체육 업무\n학생 동원·질서 지도\n학교 체육 업무(체육대회, 학교스포츠클럽, 체육관 기구 관리)\nPAPS\n교기(태권도) 총괄\n학교 축제 운영·협조\n도민체육대회\n체육관련 행사(학년부)"}, {"name": "교기(태권도 감독)", "cap": 0, "desc": "교기 운영\n학생선수 관리(학생모집·생활교육, 학부모 상담)\n교기 학생 교내/외 생활지도\n천무관 관리"}, {"name": "특수교육", "cap": 0, "desc": "특수교육업무, 학습도움반 운영, 개별화교육 계획(IEP) 작성·평가\n장애이해교육, 통합교육계획 수립·운영\n특수교육대상학생 진로 직업교육·현장실습\n특수교육대상학생 통학·특기적성비 관리\n학교폭력예방 교육 활동"}]}, {"dept": "1학년부", "headDesc": "부서업무 총괄·연간계획\n학부모 간담회·진학 컨설팅\n1학년 정독실 입실자 관리\n교육과정설명회 협조\n1학년 기숙사 학생 관리", "tasks": [{"name": "기획1", "cap": 0, "desc": "공문서 관리\n진급반 편성, 진급사정회 준비\n정독실 학생 선발·운영\n부서 행사자료 홈페이지·쿨박스 탑재\n1학년부 관련 각종 관련 서류 취합\n학년 회의 자료 준비·회의록 작성\n학년부 예산 관리"}, {"name": "기획2", "cap": 0, "desc": "자율학습 관리(감독, 출석부)\n기숙사 학생 관리 보조\n고교학점제 운영학교 협조\n학생맞춤통합지원\n원격수업 플랫폼 관리\n위탁교육 업무\n전문적학습공동체 협조\n아이톡톡 계정관리(아이디,비번, 전출입생 관리 포함)"}, {"name": "학력향상1", "cap": 0, "desc": "방과후학교 계획 수립·운영"}, {"name": "학력향상2", "cap": 0, "desc": "학력평가 관리·분석(모의고사 포함)\n기초학력 진단 검사(1학년), 학업성취도평가\n기초학력 담당\n최소성취수준보장지도 프로그램 협조\n모의고사, 내신성적 결과 분석, 상위 30명 모의고사·내신성적 결과분석·상담"}, {"name": "장학/출결", "cap": 0, "desc": "출결관리, 장기결석생 파악\n학생 스마트 단말기 협조\n학년 장학생 선발 관리 협조, 장학생 협의록 작성\n학년별 전출입생 파악·학생관리 학년별 책임자"}, {"name": "생활기록부", "cap": 0, "desc": "학생생활기록부 관리·자료 취합\n교무기획부 학생생활기록부 관련 업무 협조, 학년 학생부 작성 확인·총괄"}, {"name": "체험학습", "cap": 0, "desc": "대학탐방 업무\n진로체험학습 계획 수립·운영\n야간·주말특강 수업계획 수립·운영\n각종 행사·대회 참가 인원 관리\n봉사활동 취합\n창의적체험활동(자율 주제 탐구활동) 협조"}, {"name": "생활지도1", "cap": 0, "desc": "교내순시지도·학년부 징계학생 지도(출결관리 선도학생 지도 포함)\n학생안전부 업무 관련 협조(학생 경위서·학생선도위원회 자료 취합)\n학년실 청소 지도"}, {"name": "생활지도2", "cap": 0, "desc": "교내순시지도·학년부 징계학생 지도(출결관리 선도학생 지도 포함)\n학생안전부 업무 관련 협조(학생 경위서·학생선도위원회 자료 취합)\n학년실 청소 지도"}]}, {"dept": "2학년부", "headDesc": "부서업무 총괄·연간 계획\n학부모 간담회·진학 컨설팅\n2학년 정독실 입실자 관리\n교육과정설명회 협조\n2학년 기숙사 학생 관리", "tasks": [{"name": "기획1", "cap": 0, "desc": "공문서 관리\n2학년부 교무실 운영\n진급반 편성\n진급사정회 준비\n학년회의자료 준비, 회의록 작성\n2학년부 예산 관리\n창의적체험활동(학급별 특색활동) 협조\n학년 전학공 담당\n위탁교육관련 업무\n학년특색활동 기획 운영"}, {"name": "기획2", "cap": 0, "desc": "자율학습 관리(감독, 출석부)\n타부서 제출 자료 취합\n학년특색활동 운영 지원\n학생맞춤통합지원\n봉사활동 업무 협조\n부서 행사자료 홈페이지·쿨박스 탑재\n아이톡톡 계정관리(아이디,비번, 전출입생 관리 포함), 학생 스마트 단말기 협조\n자율적 교육과정 운영·협조"}, {"name": "학력향상1", "cap": 0, "desc": "방과후학교 계획 수립·운영"}, {"name": "학력향상2", "cap": 0, "desc": "전국연합학력평가 관리·분석\n모의고사, 내신성적 결과 분석\n최소성취수준보장지도 프로그램 협조\n모의 면접지도 계획"}, {"name": "체험학습", "cap": 0, "desc": "현장체험학습 / 수학여행관련 업무(설문·사전 예약 등)"}, {"name": "장학/출결", "cap": 0, "desc": "학년 장학생 선발 관리 협조, 장학생 협의록 작성\n출결관리\n학년 행사·대회참가학생관리·기록 안내\n장기결석생 파악\n현장체험학습·수학여행 협조\n학년별 전출입생 파악·학생관리 학년별 책임자"}, {"name": "생활기록부", "cap": 0, "desc": "학생생활기록부 관리·자료 취합, 학생부관리위원회(내부결재)"}, {"name": "생활지도1", "cap": 0, "desc": "교내순시지도·학년부 징계학생 지도(출결관리 선도학생 지도 포함)\n학생안전부 업무 관련 협조(학생 경위서·학생선도위원회 자료 취합)\n학년실 청소지도"}, {"name": "생활지도2", "cap": 0, "desc": "교내순시지도·학년부 징계학생 지도(출결관리 선도학생 지도 포함)\n학생안전부 업무 관련 협조(학생 경위서·학생선도위원회 자료 취합)\n학년실 청소지도"}]}, {"dept": "3학년부", "headDesc": "부서업무 총괄\n대학 진학업무·안내 총괄\n교육과정 설명회 협조\n중3 학부모 입시설명회 협조\n진학설명회\n진로포트폴리오 관리\n진로진학상담\n창의적체험활동(진로활동)", "tasks": [{"name": "기획1", "cap": 0, "desc": "공문 처리\n대입수시학교장 추천 업무(규정작성, 협의록, 관련공문담당 등)\n졸업식(졸업장, 졸업영상, 공연준비, 졸업식 교내상) 협조\n3학년부 관련 각종 서류 취합\n졸업사정회 준비\n부서 행사자료 홈페이지·쿨박스 탑재"}, {"name": "기획2", "cap": 0, "desc": "졸업앨범\n야간자율학습 관리\n토요 자율학습 운영·관리\n체험 학습\n학생맞춤통합지원\n수능이후 계획\n고교학점제 운영학교 협조\n학년 전학공 담당\n자율적 교육과정 운영·협조"}, {"name": "학력향상1", "cap": 0, "desc": "학기 중 (방학 중) 방과후 수업 계획·수립 운영\n학년실 청소지도\n수능대비자습반 운영·관리\n아이톡톡 계정관리(아이디, 비번, 전출입생 관리 포함)\n각 대학교 입시 설명회 추진\n대입 자료·요강·배부(종이원서 처리)\n우수대학 합격생 합격수기 작성·취합(교내)"}, {"name": "학력향상2", "cap": 0, "desc": "특강(야간, 토요, 면접 등) 계획·수립 운영\n면접 인정결 출결처리\n누리교실, 두드림 사업 운영\n최소성취수준보장지도 프로그램 협조\n영어듣기\n장학"}, {"name": "모의고사", "cap": 0, "desc": "진학정보 관리, 대입 지원·합격 결과 정리\n대입상담프로그램\n학력평가·모의고사 진행·결과 분석\n대교협 자료 수합·결과 보고서 작성"}, {"name": "학생부", "cap": 0, "desc": "NEIS 대입 전형자료(생활기록부 결과물 전산 작업)\n학년 나이스 관리\n학생부 정정"}, {"name": "생활지도1", "cap": 0, "desc": "출결관리 (장기결석생 파악)\n교내 순시지도·학년부 징계학생 지도\n학생증 재발급\n흡연·복장 지도\n학년별 전출입생 파악·학생관리 학년별 책임자"}, {"name": "생활지도2", "cap": 0, "desc": "위탁교육생 업무\n교내 순시지도·학년부 징계학생 지도\n흡연·복장 지도"}, {"name": "수능", "cap": 0, "desc": "재학생, 졸업생 대입수능원서 취합·접수\n3학년 동아리 운영\n학생 스마트 단말기 협조"}]}];
+function demoDefault() {
+  return {
+    schoolYear: 2027, title: '2027학년도 양산고등학교 업무분장 희망조사',
+    intro: "제출 기한: 2027년 2월 5일(금) 23:59까지\n※ 2월 초 전보 발표 후, 업무분장 희망조사를 추가로 받을 수 있습니다.",
+    baseDate: '2027.02.28.', open: true, deadline: '2027-02-05T23:59', distinctDept: false,
+    subjects: ['국어', '수학', '영어', '일반사회', '역사', '윤리', '지리', '물리', '화학', '생물', '지구과학', '기술', '일본어', '정보', '미술', '음악', '체육', '보건', '사서', '영양', '진로진학', '특수', '상담'],
+    heads: ["교무기획부장", "교육연구부장", "교육과정부장", "학습지원부장", "교육평가부장", "정보과학부장", "인성안전부장", "진로환경부장", "1학년부장", "2학년부장", "3학년부장"],
+    grades: ['1학년 담임', '2학년 담임', '3학년 담임'],
+    duties: JSON.parse(JSON.stringify(PLAN_2027)),
+    roster: [],   // 교사 명단은 공개되는 이 파일에 넣지 않음 (Code.gs 에만 있음)
+  };
+}
+const DEMO_KEY = 'upmu-proto-v3';
+let MOCK = null;
+function mockLoad() {
+  try { MOCK = JSON.parse(localStorage.getItem(DEMO_KEY) || 'null'); } catch (e) { MOCK = null; }
+  if (!MOCK || !MOCK.survey) MOCK = {survey: demoDefault(), subs: {}};
+}
+function mockSave() { try { localStorage.setItem(DEMO_KEY, JSON.stringify(MOCK)); } catch (e) {} }
+const mYears = s => [s.schoolYear - 3, s.schoolYear - 2, s.schoolYear - 1].map(String);
+function mOpen(s) {
+  if (!s.open) return [false, '관리자가 접수를 닫았습니다.'];
+  if (s.deadline && new Date() > new Date(s.deadline)) return [false, '제출 기한이 지났습니다.'];
+  return [true, ''];
+}
+function mPublic(s) {
+  const p = JSON.parse(JSON.stringify(s)); delete p.roster;
+  const [o, why] = mOpen(s);
+  return Object.assign(p, {types: ['부서 부장', '담임', '부장, 담임 외 업무'], service: ['육아시간 사용', '출산 예정', '육아 휴직 예정'], genders: ['남성', '여성'],
+    years: mYears(s), isOpen: o, closedReason: why});
+}
+async function mockApi(p) {
+  await new Promise(r => setTimeout(r, 120));
+  const s = MOCK.survey, subs = MOCK.subs;
+  switch (p.action) {
+    case 'submit': {
+      const [o, why] = mOpen(s); if (!o) return {ok: false, error: why};
+      const a = p.answers, key = a.name + '_' + a.birth, old = subs[key];
+      // 서버와 같은 순위 중복 검사
+      const dup = arr => new Set(arr).size !== arr.length;
+      if (dup(a.typeRank) || dup(a.headRank) || dup(a.gradeRank) || dup(a.dutyRank.map(d => norm(d.dept) + '|' + norm(d.task))))
+        return {ok: false, error: '같은 항목을 두 번 고를 수 없습니다.'};
+      if (a.dutyRank.filter(d => d.etc).length > 1 || Object.values(a.gradeDuty || {}).filter(d => d.etc).length > 1)
+        return {ok: false, error: '「기타(직접 입력)」는 한 번만 쓸 수 있습니다.'};
+      if (old && old.answers.phone !== a.phone)
+        return {ok: false, error: '같은 성명·생년월일로 이미 제출된 자료가 있습니다. 처음 제출할 때 적은 휴대전화 번호로 다시 제출해 주세요.'};
+      const at = new Date().toISOString(), code = Math.random().toString(16).slice(2, 8).toUpperCase();
+      subs[key] = {at, first: old ? old.first : at, code, count: (old ? old.count : 0) + 1, file: key, answers: a};
+      mockSave(); return {ok: true, at, code, updated: !!old};
+    }
+    case 'login': return p.key === '1243' ? {ok: true} : {ok: false, error: '관리자 비밀번호가 맞지 않습니다'};
+    case 'list': return p.key === '1243' ? {ok: true, items: Object.values(subs), survey: s, years: mYears(s)} : {ok: false, error: '관리자 비밀번호가 맞지 않습니다'};
+    case 'delete': delete subs[p.file]; mockSave(); return {ok: true};
+    case 'save_settings': {
+      const n = p.survey;
+      if (!n.subjects.length || !n.heads.length || !n.grades.length || !n.duties.length) return {ok: false, error: '과목·부장·담임 학년·부서 목록은 비워 둘 수 없습니다'};
+      Object.assign(s, n); mockSave(); return {ok: true, survey: s};
+    }
+  }
+  return {ok: false, error: '알 수 없는 요청입니다'};
+}
+/* 시험용: 주소 끝에 #admin 이 붙으면 관리 화면, 아니면 선생님 화면 (깃허브 버전과 같음) */
+function demoBoot() {
+  mockLoad();
+  const go = () => {
+    closeModal(); window.scrollTo(0, 0);
+    const app = $('#app'); app.className = 'app'; app.innerHTML = '';
+    const r = /admin/i.test(location.hash) ? 'admin' : 'teacher';
+    EMB = {role: r, server: true, demo: true, submitKey: 'demo', survey: mPublic(MOCK.survey)};
+    r === 'admin' ? adminMain() : teacherMain();
+  };
+  window.addEventListener('hashchange', go);
+  go();
+}
+/* 깃허브(github.io)에 올렸는데 Apps Script 주소를 안 넣은 경우: 제출이 각자 브라우저에만 저장되지 않도록 막음 */
+function needSetup() {
+  const app = $('#app');
+  app.append(h('div', {class: 'card', style: 'margin-top:48px'}, h('h2', {}, '설문이 아직 연결되지 않았습니다'),
+    h('p', {class: 'muted'}, '담당 선생님께 알려 주세요. (담당자: index.html 위쪽 UPMU_API 따옴표 안에 Apps Script 웹 앱 주소를 넣어 다시 올려 주세요.)')));
+}
+
+const GAS = (EMB && EMB.server) ? '' : String(window.UPMU_API || '').trim();
+const DEMO = !(EMB && EMB.server) && !GAS;
+if (DEMO && /(^|\.)github\.io$/i.test(location.hostname)) {   // 깃허브에 주소 없이 올라간 경우만 막음 (파일·미리보기 창은 시험용으로 열림)
+  needSetup();
+} else if (DEMO) {
+  demoBoot();
+} else if (GAS) {
+  gasBoot();
+} else if (EMB.role === 'admin') {
+  adminMain();
+} else {
+  teacherMain();
+}
+
+/* 깃허브 + 구글 시트: 주소 끝에 #admin 이 붙으면 관리 페이지, 아니면 선생님 화면 */
+async function gasBoot() {
+  const app = $('#app');
+  window.addEventListener('hashchange', () => location.reload());
+  if (/admin/i.test(location.hash)) { EMB = {role: 'admin', server: true}; adminMain(); return; }
+  app.innerHTML = '<div class="card" style="margin-top:40px;text-align:center"><p class="muted">설문을 불러오는 중입니다…</p></div>';
+  const r = await api({action: 'survey'});
+  if (!r.ok) {
+    app.innerHTML = '';
+    app.append(h('div', {class: 'card', style: 'margin-top:40px'}, h('h2', {}, '설문을 불러오지 못했습니다'), h('p', {class: 'muted'}, r.error),
+      h('button', {class: 'btn primary', onclick: () => location.reload()}, '다시 시도')));
+    return;
+  }
+  EMB = {role: 'teacher', server: true, submitKey: '', survey: r.survey};
+  teacherMain();
+}
+
+/* =================================================================== 선생님 화면 */
+function teacherMain() {
+  const S = EMB.survey, KEY = EMB.submitKey;
+  const years = S.years;
+  $('#app').classList.add('paper');
+  document.title = S.title;
+  const DRAFT = (EMB.demo ? 'upmu-proto-draft-' : 'upmu-draft-') + S.schoolYear;
+  const blank = () => ({gender: '', name: '', birth: '', phone: '', subject: '',
+    careerTotal: {y: '', m: ''}, careerHere: {y: '', m: ''}, past: {},
+    typeRank: [], headRank: [], gradeRank: [], gradeDuty: {},
+    dutyRank: [{dept: '', task: '', etc: false}, {dept: '', task: '', etc: false}, {dept: '', task: '', etc: false}],
+    service: [], serviceEtcOn: false, serviceEtc: '', opinion: ''});
+  let A = blank(), triedSubmit = false, draftLoaded = false, confirmed = false, reviewBox = null, okInput = null;
+  try { const d = JSON.parse(localStorage.getItem(DRAFT) || 'null'); if (d && typeof d === 'object') { A = Object.assign(blank(), d); draftLoaded = true; } } catch (e) {}
+  if (!A.gradeDuty || typeof A.gradeDuty !== 'object' || Array.isArray(A.gradeDuty)) A.gradeDuty = {};
+  let saveT;
+  const saveDraft = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(DRAFT, JSON.stringify(A)); } catch (e) {} }, 300); };
+  const taskList = dept => ((S.duties.find(d => d.dept === dept) || {}).tasks) || [];
+  const LINKED = linkedDepts(S);
+  /* 예전 분장안으로 쓰던 임시 내용에 지금 없는 부서·업무가 있으면 비움 */
+  A.headRank = A.headRank.filter(x => S.heads.includes(x));
+  A.gradeRank = A.gradeRank.filter(x => S.grades.includes(x));
+  Object.keys(A.gradeDuty).forEach(g => { const t = A.gradeDuty[g], d = gradeDeptOf(S, g);
+    if (t && !t.etc && !(d && d.tasks.some(x => x.name === t.task))) delete A.gradeDuty[g]; });
+  A.dutyRank.forEach(d => { if (!S.duties.some(x => x.dept === d.dept)) { d.dept = ''; d.task = ''; d.etc = false; }
+    else if (!d.etc && !taskList(d.dept).some(x => x.name === d.task)) d.task = ''; });
+  const admDepts = S.duties.filter(d => !LINKED.has(d.dept));      // 부장·담임 외 업무 = 학년부(담임업무) 뺀 부서
+  const headDesc = hd => (S.duties.find(d => d.dept + '장' === hd) || {}).headDesc || '';
+
+  const app = $('#app');
+  /* 무엇이든 바뀌면: 저장, 아래 확인표 다시 그림, 「이상 없음」 체크는 풀림(바뀐 내용을 다시 보도록) */
+  let reviewT;
+  function changed() {
+    saveDraft();
+    if (confirmed) { confirmed = false; if (okInput) okInput.checked = false; }
+    clearTimeout(reviewT); reviewT = setTimeout(drawReview, 120);
+    updateProgress(); if (triedSubmit) showErrors(validate());
+  }
+  function preview() {
+    const gd = {}; A.gradeRank.forEach(g => { const t = A.gradeDuty[g]; if (t && String(t.task || '').trim()) gd[g] = t; });
+    return Object.assign({}, A, {serviceEtc: A.serviceEtcOn ? A.serviceEtc : '', gradeDuty: gd});
+  }
+  function drawReview() { if (!reviewBox) return; reviewBox.innerHTML = ''; reviewBox.append(summaryTable(preview(), years, true)); }
+
+  /* ---- 검사 (서버도 같은 검사를 한 번 더 합니다) */
+  function validate() {
+    const e = {}; const put = (k, m) => { if (!e[k]) e[k] = m; };
+    if (!S.genders.includes(A.gender)) put('gender', '성별을 선택해 주세요.');
+    if (!A.name.trim()) put('name', '성명을 입력해 주세요.');
+    if (!/^[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$/.test(A.birth)) put('birth', '생년월일 6자리를 정확히 입력해 주세요. (예: 880101)');
+    if (!/^010-\d{3,4}-\d{4}$/.test(A.phone)) put('phone', '올바른 휴대전화 번호를 입력해 주세요. (예: 010-1234-5678)');
+    if (!S.subjects.includes(A.subject)) put('subject', '과목을 선택해 주세요.');
+    const okC = c => c.y !== '' && c.m !== '' && +c.y >= 0 && +c.y <= 50 && +c.m >= 0 && +c.m <= 11 && Number.isInteger(+c.y) && Number.isInteger(+c.m);
+    if (!okC(A.careerTotal)) put('careerTotal', '총 경력을 년·개월 모두 입력해 주세요. (개월은 0~11)');
+    if (!okC(A.careerHere)) put('careerHere', '본교 근무경력을 년·개월 모두 입력해 주세요. (개월은 0~11)');
+    else if (okC(A.careerTotal) && (+A.careerHere.y * 12 + +A.careerHere.m) > (+A.careerTotal.y * 12 + +A.careerTotal.m)) put('careerHere', '본교 근무경력이 총 경력보다 깁니다.');
+    years.forEach(y => { if (!String(A.past[y] || '').trim()) put('past' + y, `${y}년 담당 업무를 입력해 주세요.`); });
+    if (A.typeRank.length !== 3) put('typeRank', '세 가지 모두 순서대로 눌러 1~3순위를 정해 주세요.');
+    if (A.typeRank[0] === '부서 부장' && !A.headRank.length) put('headRank', '부장을 1순위로 고르셨으니 희망 부서를 1개 이상 골라 주세요.');
+    if (A.gradeRank.length !== Math.min(3, S.grades.length)) put('gradeRank', '모든 학년을 순서대로 눌러 희망 순위를 정해 주세요.');
+    if (!A.gradeRank.length) put('gradeDuty', '먼저 담임 희망 학년을 골라 주세요.');
+    A.gradeRank.forEach((g, i) => { const it = A.gradeDuty[g];
+      if (i === 0 && (!it || !String(it.task || '').trim())) put('gradeDuty', `1희망(${g})의 학년부 업무를 ${it && it.etc ? '적어' : '골라'} 주세요.`); });
+    if (A.gradeRank.filter(g => A.gradeDuty[g] && A.gradeDuty[g].etc).length > 1) put('gradeDuty', '학년부 업무의 「기타(직접 입력)」는 한 번만 쓸 수 있습니다.');
+    if (A.dutyRank.filter(d => d.etc).length > 1) put('duty', '「기타(직접 입력)」는 1~3순위 중 한 번만 쓸 수 있습니다.');
+    const seen = {}, seenDept = {};
+    A.dutyRank.forEach((d, i) => {
+      if (!d.dept || !admDepts.some(x => x.dept === d.dept)) return put('duty', `${i+1}순위 부서를 골라 주세요.`);
+      if (!String(d.task).trim()) return put('duty', `${i+1}순위 업무를 ${d.etc ? '적어' : '골라'} 주세요.`);
+      const k = norm(d.dept) + '|' + norm(d.task);
+      if (seen[k] != null) return put('duty', `${i+1}순위가 ${seen[k]+1}순위와 같은 업무입니다. 서로 다른 업무를 골라 주세요.`);
+      if (S.distinctDept && seenDept[d.dept] != null) return put('duty', `${i+1}순위는 ${seenDept[d.dept]+1}순위와 다른 부서에서 골라 주세요.`);
+      seen[k] = i; seenDept[d.dept] = i;
+    });
+    if (A.serviceEtcOn && !A.serviceEtc.trim()) put('service', '기타 복무 내용을 적어 주세요.');
+    if (!confirmed) put('confirm', '위 내용을 확인하고 「이상이 없습니다」에 체크해 주세요.');
+    return e;
+  }
+  const REQ = ['gender','name','birth','phone','subject','careerTotal','careerHere', ...years.map(y => 'past' + y), 'typeRank','gradeRank','gradeDuty','duty','confirm'];
+  function updateProgress() {
+    const e = validate(); const done = REQ.filter(k => !e[k]).length;
+    const tx = $('#progTx'), bar = $('#progBar');
+    if (tx) { tx.textContent = `필수 항목 ${done} / ${REQ.length}` + (done === REQ.length ? ' · 제출할 수 있어요' : ''); bar.style.width = (done / REQ.length * 100) + '%'; }
+  }
+  function showErrors(e) {
+    app.querySelectorAll('.q[data-k]').forEach(q => {
+      const k = q.dataset.k, m = e[k];
+      q.classList.toggle('bad', !!m); const er = q.querySelector(':scope > .err'); if (er) er.textContent = m || '';
+    });
+    markDupDuties();
+  }
+
+  /* ---- 화면 조각 */
+  /* 설명은 ⓘ 버튼을 눌러야 보임 */
+  const ibtn = onclick => h('button', {type: 'button', class: 'ib', title: '설명 보기', 'aria-label': '설명 보기', onclick}, 'i');
+  const Q = (k, title, req, desc, ...body) => {
+    const q = h('div', {class: 'q', 'data-k': k},
+      h('div', {class: 't'}, title, req ? h('span', {class: 'req'}, '*') : null,
+        desc ? ibtn(ev => { q.classList.toggle('showd'); ev.currentTarget.classList.toggle('on'); }) : null),
+      desc ? h('div', {class: 'd'}, desc) : null, ...body, h('div', {class: 'err'}));
+    return q;
+  };
+  const info = text => { const box = h('div', {class: 'tipbox'}, text);
+    return [ibtn(ev => { box.classList.toggle('on'); ev.currentTarget.classList.toggle('on'); }), box]; };
+  const secHead = (no, title, text) => { if (!text) return [h('h2', {}, h('span', {class: 'no'}, no + '.'), title)];
+    const [b, box] = info(text); return [h('h2', {}, h('span', {class: 'no'}, no + '.'), title, b), box]; };
+  const textIn = (getter, setter, attrs) => h('input', Object.assign({class: 'f', value: getter() || '', oninput: ev => { setter(ev.target.value); changed(); }}, attrs || {}));
+
+  function seg(opts, get, set) {
+    const w = h('div', {class: 'seg'});
+    const draw = () => { w.innerHTML = ''; opts.forEach(o => w.append(h('button', {type: 'button', class: get() === o ? 'on' : '', onclick: () => { set(o); draw(); changed(); }}, o))); };
+    draw(); return w;
+  }
+  function single(opts, get, set) {
+    const w = h('div', {class: 'chips auto', style: '--min:84px'});
+    const draw = () => { w.innerHTML = ''; opts.forEach(o => w.append(h('button', {type: 'button', class: 'chip sel1 box sm' + (get() === o ? ' on' : ''), onclick: () => { set(o); draw(); changed(); }}, o))); };
+    draw(); return w;
+  }
+  function career(obj) {
+    const num = (k, max, unit) => h('span', {class: 'inline'}, h('input', {class: 'f num', type: 'number', min: 0, max, step: 1, inputmode: 'numeric', value: obj[k],
+      oninput: ev => { obj[k] = ev.target.value === '' ? '' : String(parseInt(ev.target.value, 10)); changed(); }}), unit);
+    return h('div', {class: 'inline'}, num('y', 50, '년'), num('m', 11, '개월'));
+  }
+  /* 순위 고르기: 위의 버튼을 누른 순서대로 1·2·3순위가 되고, 아래 칸에 결과가 보임. 같은 것을 두 번 고를 수 없음 */
+  function ranker(opts, arr, max, word, statBox, {after = null, tip = null, cols = 0, min = 130} = {}) {
+    const w = h('div', {}); let fresh = null;
+    const draw = (msg) => {
+      w.innerHTML = '';
+      const chips = h('div', {class: 'chips ' + (cols ? 'grid' : 'auto'), style: cols ? `--cols:${cols}` : `--min:${min}px`});
+      opts.forEach(o => {
+        const idx = arr.indexOf(o);
+        chips.append(h('button', {type: 'button', class: 'chip box' + (idx >= 0 ? ' on' : ''), title: (tip && tip(o) ? tip(o) + '\n\n' : '') + (idx >= 0 ? '한 번 더 누르면 빠집니다' : ''),
+          onclick: () => {
+            if (idx >= 0) arr.splice(idx, 1);
+            else if (arr.length < max) { arr.push(o); fresh = o; }
+            else return draw(`이미 ${max}개를 모두 골랐어요. 바꾸려면 고른 것을 한 번 더 눌러 빼 주세요.`);
+            draw(); fresh = null; changed(); if (after) after();
+          }},
+          idx >= 0 ? h('span', {class: 'rk r' + (idx + 1) + (fresh === o ? ' new' : '')}, idx + 1) : null, h('span', {}, o),
+          null));
+      });
+      const slots = h('div', {class: 'slots', style: `--cols:${max}`});
+      for (let i = 0; i < max; i++) slots.append(h('div', {class: 'slot' + (arr[i] ? ' filled' : '')}, h('b', {}, `${i+1}${word}`), arr[i] || '—'));
+      w.append(chips, msg ? h('div', {class: 'flash'}, msg) : '',
+        slots,
+        h('div', {class: 'inline', style: 'margin-top:8px'},
+          h('button', {type: 'button', class: 'mini', onclick: () => { arr.length = 0; draw(); changed(); if (after) after(); }}, '다시 고르기')));
+    };
+    draw(); fresh = null; return w;
+  }
+  /* 업무 드롭다운 (목록 + 「기타(직접 입력)」) — 고르면 그 업무가 하는 일이 아래에 보임 */
+  const ETC = '__etc__';
+  function taskSelect(tasks, item, isTaken, statOf, redraw, etcUsed = false) {
+    const sel = h('select', {class: 'f', onchange: ev => { const v = ev.target.value;
+        if (v === ETC) { item.etc = true; item.task = ''; } else { item.etc = false; item.task = v; } redraw(); changed(); }},
+      h('option', {value: ''}, '업무 선택'),
+      tasks.map(t => {
+        const taken = isTaken(t.name), st = statOf(t.name);
+        const extra = [t.cap ? `정원 ${t.cap}` : '', st != null ? `1순위 ${st}명` : '', taken ? '다른 순위에서 고름' : ''].filter(Boolean).join(' · ');
+        return h('option', {value: t.name, selected: !item.etc && item.task === t.name, disabled: taken}, t.name + (extra ? `  (${extra})` : ''));
+      }),
+      h('option', {value: ETC, selected: !!item.etc, disabled: etcUsed && !item.etc},
+        etcUsed && !item.etc ? '기타 직접 입력 (다른 순위에서 이미 씀)' : '기타 (목록에 없는 업무 직접 입력)'));
+    const inp = item.etc ? h('input', {class: 'f full', placeholder: '업무 이름을 적어 주세요', value: item.task, maxlength: 50,
+      oninput: ev => { item.task = ev.target.value; changed(); markDupDuties(); }}) : null;
+    const t = !item.etc && tasks.find(x => x.name === item.task);
+    const desc = t && t.desc ? h('div', {class: 'tdesc full'}, t.desc) : null;
+    return {sel, inp, desc};
+  }
+  /* 부장·담임 외 희망 업무 1~3순위 (학년부 업무는 담임 칸에서만 고름) */
+  let dutyBox, gradeBox;
+  function drawDuties() {
+    dutyBox.innerHTML = '';
+    A.dutyRank.forEach((d, i) => {
+      const others = A.dutyRank.filter((_, j) => j !== i);
+      if (d.dept && !admDepts.some(x => x.dept === d.dept)) { d.dept = ''; d.task = ''; d.etc = false; }
+      const dSel = h('select', {class: 'f', onchange: ev => { d.dept = ev.target.value; d.task = ''; d.etc = false; drawDuties(); changed(); }},
+        h('option', {value: ''}, '부서 선택'),
+        admDepts.map(x => h('option', {value: x.dept, selected: d.dept === x.dept,
+          disabled: S.distinctDept && others.some(o => o.dept === x.dept)}, x.dept + (S.distinctDept && others.some(o => o.dept === x.dept) ? ' (다른 순위에서 고름)' : ''))));
+      let parts;
+      if (!d.dept) parts = {sel: h('select', {class: 'f', disabled: true}, h('option', {}, '먼저 부서를 고르세요'))};
+      else parts = taskSelect(taskList(d.dept), d, name => others.some(o => o.dept === d.dept && !o.etc && o.task === name),
+        () => null, drawDuties, others.some(o => o.etc));
+      dutyBox.append(h('div', {class: 'duty', 'data-i': i}, h('span', {class: 'lab'}, `${i+1}순위`), dSel, parts.sel, parts.inp, parts.desc));
+    });
+    markDupDuties();
+  }
+  function drawGradeDuties() {
+    gradeBox.innerHTML = '';
+    for (const g of Object.keys(A.gradeDuty)) if (!A.gradeRank.includes(g)) delete A.gradeDuty[g];
+    if (!A.gradeRank.length) { gradeBox.append(h('div', {class: 'muted', style: 'font-size:13px'}, '희망 학년을 먼저 고르세요.')); return; }
+    A.gradeRank.forEach((g, i) => {
+      const dep = gradeDeptOf(S, g), item = A.gradeDuty[g] = A.gradeDuty[g] || {task: '', etc: false};
+      const otherEtc = A.gradeRank.some(x => x !== g && A.gradeDuty[x] && A.gradeDuty[x].etc);
+      const parts = taskSelect(dep ? dep.tasks : [], item, () => false,
+        () => null, drawGradeDuties, otherEtc);
+      gradeBox.append(h('div', {class: 'duty g'},
+        h('span', {class: 'gname'}, h('span', {class: 'lab'}, `${i+1}희망 `), g, i ? h('span', {class: 'muted', style: 'font-weight:400;font-size:12px'}, ' (선택)') : h('span', {class: 'req'}, '*')),
+        parts.sel, parts.inp, parts.desc));
+    });
+  }
+  function planView() {
+    return h('details', {class: 'plan'}, h('summary', {}, `붙임  ${S.schoolYear}학년도 업무 분장(안)`),
+      S.duties.map(d => h('div', {class: 'pd'},
+        h('div', {class: 'pdh'}, d.dept, h('span', {class: 'pill'}, LINKED.has(d.dept) ? '담임업무 · 담임 칸에서 고름' : '행정업무')),
+        d.headDesc ? h('div', {class: 'pt'}, h('b', {}, '부장'), h('div', {class: 'tdesc'}, d.headDesc)) : null,
+        d.tasks.map(t => h('div', {class: 'pt'}, h('b', {}, t.name + (t.cap ? ` (정원 ${t.cap})` : '')), h('div', {class: 'tdesc'}, t.desc || '—'))))));
+  }
+  function markDupDuties() {
+    if (!dutyBox) return;
+    const keys = A.dutyRank.map(d => d.dept && String(d.task || '').trim() ? norm(d.dept) + '|' + norm(d.task) : null);
+    dutyBox.querySelectorAll('.duty').forEach((row, i) => row.classList.toggle('dup', !!keys[i] && keys.indexOf(keys[i]) !== i));
+  }
+
+  /* 세부 질문 제목 옆에 「내 n순위」 표시 */
+  function updatePills() {
+    app.querySelectorAll('.rkpill[data-type]').forEach(p => { const i = A.typeRank.indexOf(p.dataset.type);
+      p.className = 'rkpill' + (i >= 0 ? ' r' + (i + 1) : ''); p.textContent = i >= 0 ? `내 ${i + 1}순위` : '순위 미정'; });
+  }
+  /* ---- 전체 화면 */
+  function renderForm() {
+    app.innerHTML = '';
+    const [reB, reBox] = info('제출한 뒤 고칠 내용이 있으면, 처음부터 다시 작성해 같은 성명·생년월일·휴대전화로 제출해 주세요. 마지막에 낸 내용만 남습니다.');
+    app.append(h('header', {class: 'top'}, h('h1', {}, S.title),
+      h('div', {class: 'status' + (S.isOpen ? '' : ' closed')}, h('b', {}, '접수'), h('span', {}, S.isOpen ? '진행 중' : '마감')),
+      S.intro ? h('p', {class: 'intro'}, S.intro) : null,
+      h('div', {class: 'meta'},
+        S.isOpen ? h('span', {}, '다시 제출하려면', reB) : h('span', {}, S.closedReason))), S.isOpen ? reBox : null);
+    if (draftLoaded) app.append(h('div', {class: 'toprow noprint'},
+      h('span', {class: 'muted', style: 'font-size:13px'}, '이 기기에서 작성하던 내용을 불러왔습니다. ', h('button', {class: 'mini', onclick: () => { if (confirm('작성하던 내용을 모두 지우고 새로 쓸까요?')) { A = blank(); confirmed = false; draftLoaded = false; try { localStorage.removeItem(DRAFT); } catch (e) {} renderForm(); } }}, '지우고 새로 쓰기'))));
+    if (!S.isOpen) {
+      app.append(h('div', {class: 'banner bad'}, '지금은 제출할 수 없습니다. ' + S.closedReason));
+      return;
+    }
+
+
+    // 1. 기본 인적사항
+    app.append(h('section', {class: 'card'}, ...secHead('1', '인적사항'),
+      Q('gender', '성별', true, null, seg(S.genders, () => A.gender, v => A.gender = v)),
+      Q('name', '성명', true, null, textIn(() => A.name, v => A.name = v, {maxlength: 20, autocomplete: 'name'})),
+      Q('birth', '생년월일', true, '6자리 숫자로 적어 주세요. (예: 880101)', textIn(() => A.birth, v => A.birth = v.replace(/\D/g, '').slice(0, 6), {maxlength: 6, inputmode: 'numeric', placeholder: '000000',
+        onblur: ev => { ev.target.value = A.birth; }})),
+      Q('phone', '휴대전화', true, '숫자만 쳐도 하이픈(-)이 자동으로 들어갑니다.', h('input', {class: 'f', value: A.phone, inputmode: 'tel', placeholder: '010-0000-0000', maxlength: 13,
+        oninput: ev => { const d = ev.target.value.replace(/\D/g, '').slice(0, 11);
+          A.phone = d.length < 4 ? d : d.length < 8 ? `${d.slice(0,3)}-${d.slice(3)}` : d.length === 10 ? `${d.slice(0,3)}-${d.slice(3,6)}-${d.slice(6)}` : `${d.slice(0,3)}-${d.slice(3,7)}-${d.slice(7)}`;
+          ev.target.value = A.phone; changed(); }})),
+      Q('subject', '과목', true, null, single(S.subjects, () => A.subject, v => A.subject = v))));
+
+    // 2. 근무경력
+    app.append(h('section', {class: 'card'}, ...secHead('2', '근무경력'),
+      Q('careerTotal', '총 경력', true, `기준일: ${S.baseDate}`, career(A.careerTotal)),
+      Q('careerHere', '본교 근무경력', true, null, career(A.careerHere))));
+
+    // 3. 과거 담당 업무
+    app.append(h('section', {class: 'card'}, ...secHead('3', '과거 담당 업무', '본교 또는 전임교에서 맡았던 업무를 「○○부 ○○업무」 형식으로 적어 주세요.\n담임이었다면 몇 학년 담임이었는지와 학년부 안에서 맡은 업무도 함께 적어 주세요.\n예) 교무기획부 학적업무 / 2학년 담임 - 생활기록부 / 1학년 담임 - 체험학습, 정보융합부 방송'),
+      years.map(y => Q('past' + y, `${y}년`, true, null, textIn(() => A.past[y], v => A.past[y] = v, {maxlength: 100, placeholder: '2학년 담임 - 생활기록부'})))));
+
+    // 4. 희망 조사
+    dutyBox = h('div', {}); gradeBox = h('div', {class: 'gwrap'});
+    const mainQ = Q('typeRank', '맡고 싶은 순서대로 세 가지를 모두 눌러 주세요', true,
+      '세 가지 모두 서로 다른 순위로 정해 주세요. 이 질문이 가장 중요합니다.', ranker(S.types, A.typeRank, 3, '순위', 'types', {cols: 3, after: () => updatePills()}));
+    mainQ.classList.add('main');
+    const sub = (ga, type, title, ...qs) => h('div', {class: 'sub'},
+      h('div', {class: 'sub-h'}, h('span', {class: 'ga'}, ga + '.'), title, h('span', {class: 'rkpill', 'data-type': type})), ...qs);
+    app.append(h('section', {class: 'card'}, ...secHead('4', '희망 업무', '희망 순서대로 누르세요. 누른 순서가 1·2·3순위가 되고, 같은 항목은 두 번 고를 수 없습니다.\n고른 것을 한 번 더 누르면 빠집니다.'),
+      planView(),
+      mainQ,
+      ...(() => { const [b, box] = info('위 순위와 상관없이, 각각을 맡게 될 경우를 생각해서 모두 답해 주세요.'); return [h('div', {class: 'subs-head'}, '맡게 된다면', b), box]; })(),
+      sub('가', '부서 부장', '부장을 맡는다면',
+        Q('headRank', '희망 부서 순위', false, '부장을 희망하지 않으면 비워 두셔도 됩니다. 최대 3곳, 서로 다른 부서로 고릅니다. 부장 업무 내용은 위 「붙임 업무 분장(안)」을 펼쳐 보세요.', ranker(S.heads, A.headRank, 3, '희망', 'heads', {tip: headDesc, min: 130}))),
+      sub('나', '담임', '담임을 맡는다면',
+        Q('gradeRank', '희망 학년 순위', true, '모든 학년을 서로 다른 순위로 정해 주세요.', ranker(S.grades, A.gradeRank, Math.min(3, S.grades.length), '희망', 'grades', {after: () => drawGradeDuties(), cols: Math.min(3, S.grades.length)})),
+        Q('gradeDuty', '학년부 업무', true, '학년부 업무는 담임업무입니다. 1희망 학년은 꼭 고르고, 2·3희망 학년은 골라도 되고 비워 둬도 됩니다.', gradeBox)),
+      sub('다', '부장, 담임 외 업무', '부장·담임 외 업무(행정업무)를 맡는다면',
+        Q('duty', '희망 업무', true,
+          '부서를 고른 뒤 업무를 고르세요. 학년부 업무는 위 담임 칸에서 고르므로 여기에는 나오지 않습니다. 이미 고른 업무와 「기타(직접 입력)」는 한 번씩만 쓸 수 있습니다.' + (S.distinctDept ? ' 1~3순위는 서로 다른 부서에서 골라야 합니다.' : ''), dutyBox))));
+    drawGradeDuties(); drawDuties(); updatePills();
+
+    // 5. 기타
+    const etcIn = h('input', {class: 'f etcin', placeholder: '기타 복무 내용', value: A.serviceEtc, maxlength: 200, disabled: !A.serviceEtcOn,
+      oninput: ev => { A.serviceEtc = ev.target.value; changed(); }});
+    app.append(h('section', {class: 'card'}, ...secHead('5', '복무 및 의견'),
+      Q('service', `${S.schoolYear}학년도 예정 복무`, false, '해당하는 것이 있으면 아래 의견란에 대략적인 기간을 함께 적어 주세요.',
+        h('div', {class: 'checks'},
+          S.service.map(o => h('label', {}, h('input', {type: 'checkbox', checked: A.service.includes(o), onchange: ev => {
+            A.service = ev.target.checked ? [...new Set([...A.service, o])] : A.service.filter(x => x !== o); changed(); }}), o)),
+          h('label', {}, h('input', {type: 'checkbox', checked: A.serviceEtcOn, onchange: ev => { A.serviceEtcOn = ev.target.checked; etcIn.disabled = !ev.target.checked; if (!ev.target.checked) { A.serviceEtc = ''; etcIn.value = ''; } else etcIn.focus(); changed(); }}), h('span', {class: 'etc'}, '기타:'), etcIn))),
+      Q('opinion', '하고 싶은 말', false, null,
+        h('textarea', {class: 'f', maxlength: 2000, oninput: ev => { A.opinion = ev.target.value; changed(); }}, A.opinion))));
+
+    // 6. 제출 전 확인 — 고른 내용 전체를 한 번에 보고, 이상 없음을 체크해야 제출
+    reviewBox = h('div', {});
+    okInput = h('input', {type: 'checkbox', checked: confirmed, onchange: ev => { confirmed = ev.target.checked; updateProgress(); if (triedSubmit) showErrors(validate()); }});
+    app.append(h('section', {class: 'card review'}, ...secHead('6', '제출 전 확인', '위에서 적고 고른 내용이 모두 이 표에 정리됩니다. 빨간 글씨는 아직 적지 않은 칸입니다.\n체크한 뒤 내용을 고치면 체크가 풀리니, 다시 확인하고 체크해 주세요.'),
+      reviewBox,
+      h('div', {class: 'q', 'data-k': 'confirm'},
+        h('label', {class: 'okbox'}, okInput, h('span', {}, '위 내용을 모두 확인했고, 이상이 없습니다.', h('small', {}, '체크한 뒤 아래 「제출하기」를 눌러 주세요.'))),
+        h('div', {class: 'err'}))));
+    drawReview();
+
+    app.append(h('div', {class: 'bar noprint'}, h('div', {class: 'in'},
+      h('div', {class: 'prog'}, h('div', {class: 'tx', id: 'progTx'}), h('div', {class: 'tr'}, h('i', {id: 'progBar'}))),
+      h('button', {class: 'btn primary big', id: 'submitBtn', onclick: trySubmit}, '제출하기'))));
+    updateProgress();
+    if (triedSubmit) showErrors(validate());
+  }
+
+  function trySubmit() {
+    triedSubmit = true;
+    const e = validate(); showErrors(e);
+    const first = app.querySelector('.q.bad');
+    if (first) { first.scrollIntoView({behavior: 'smooth', block: 'center'}); toast(`아직 확인할 항목이 ${Object.keys(e).length}개 있어요`); return; }
+    doSubmit(packAnswers());
+  }
+  function packAnswers() {
+    const a = JSON.parse(JSON.stringify(A));
+    a.name = a.name.trim(); a.opinion = a.opinion.trim();
+    a.gradeDuty = {}; A.gradeRank.forEach(g => { const t = A.gradeDuty[g]; if (t && String(t.task || '').trim()) a.gradeDuty[g] = {task: String(t.task).trim(), etc: !!t.etc}; });
+    a.dutyRank = a.dutyRank.map(d => ({dept: d.dept, task: String(d.task || '').trim(), etc: !!d.etc}));
+    a.careerTotal = {y: +a.careerTotal.y, m: +a.careerTotal.m}; a.careerHere = {y: +a.careerHere.y, m: +a.careerHere.m};
+    if (!a.serviceEtcOn) a.serviceEtc = '';
+    delete a.serviceEtcOn;
+    return a;
+  }
+  async function doSubmit(ans) {
+    const b = $('#submitBtn'); b.disabled = true; b.textContent = '보내는 중…';
+    const r = await api({action: 'submit', key: KEY, answers: ans});
+    if (!r.ok) { b.disabled = false; b.textContent = '제출하기'; alert('제출하지 못했습니다.\n\n' + (r.errors || [r.error]).join('\n')); return; }
+    try { localStorage.removeItem(DRAFT); } catch (e) {}
+    draftLoaded = false;
+    renderDone(ans, r);
+  }
+  function renderDone(ans, r) {
+    app.innerHTML = '';
+    const d = new Date(r.at), ymd = isNaN(d) ? '' : `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
+    app.append(h('header', {class: 'top'}, h('h1', {}, S.title),
+      h('div', {class: 'status'}, h('b', {}, '접수'), h('span', {}, '완료'))));
+    app.append(h('section', {class: 'card'}, h('div', {class: 'done-box'},
+      h('div', {class: 'seal'}, h('b', {}, '접수'), h('span', {}, ymd)),
+      h('h2', {}, r.updated ? '다시 낸 내용으로 바뀌었습니다' : '제출되었습니다'),
+      h('p', {class: 'muted'}, `제출 시각 ${fmtAt(r.at)}, 확인번호 `, h('span', {class: 'code'}, r.code)),
+      h('div', {class: 'inline noprint', style: 'justify-content:center;margin-top:10px'},
+        h('button', {class: 'btn', onclick: () => window.print()}, '인쇄하기'),
+        h('button', {class: 'btn', onclick: () => { A = blank(); confirmed = false; triedSubmit = false; renderForm(); window.scrollTo(0, 0); }}, '처음부터 다시 작성하기')),
+      h('p', {class: 'note', style: 'margin-top:14px'}, '고칠 내용이 있으면 처음부터 다시 작성해 같은 성명·생년월일·휴대전화로 내 주세요. 마지막에 낸 내용만 남습니다.'))),
+      h('section', {class: 'card'}, summaryTable(ans, years)));
+    window.scrollTo(0, 0);
+  }
+
+
+  renderForm();
+
+}
+
+/* =================================================================== 관리 페이지 */
+function adminMain() {
+  const app = $('#app'); app.classList.add('wide');
+  document.title = '업무분장 희망조사 — 관리';
+  let KEY = ''; try { KEY = sessionStorage.getItem('upmu-admin') || ''; } catch (e) {}
+  let D = null, tab = 'list', q = '';
+
+  function loginView(msg) {
+    app.innerHTML = '';
+    const pw = h('input', {class: 'f', type: 'password', placeholder: '관리자 비밀번호', style: 'max-width:none', onkeydown: ev => { if (ev.key === 'Enter') go(); }});
+    const m = h('div', {class: 'err', style: 'display:block'}, msg || '');
+    const go = async () => {
+      const r = await api({action: 'login', key: pw.value});
+      if (!r.ok) { m.textContent = r.error; return; }
+      KEY = pw.value; try { sessionStorage.setItem('upmu-admin', KEY); } catch (e) {}
+      load();
+    };
+    app.append(h('div', {class: 'login'}, h('h1', {}, '업무분장 희망조사 관리'), pw, m,
+ h('button', {class: 'btn primary', style: 'width:100%;margin-top:12px', onclick: go}, '들어가기')));
+    pw.focus();
+  }
+  async function load() {
+    const r = await api({action: 'list', key: KEY});
+    if (!r.ok) return loginView(KEY ? r.error : '');
+    D = r; render();
+  }
+  const items = () => D.items.slice().sort((a, b) => String(a.answers.name).localeCompare(String(b.answers.name), 'ko'));
+
+  function render() {
+    app.innerHTML = '';
+    const tabs = [['list', '제출 현황'], ['cmp', '희망 몰림 현황'], ['missing', '미제출자'], ['set', '설정']];
+    app.append(h('div', {class: 'ahead noprint'}, h('h1', {}, D.survey.title),
+      h('div', {class: 'status' + (D.survey.open ? '' : ' closed')}, h('b', {}, '접수'), h('span', {}, D.survey.open ? '진행 중' : '닫힘')),
+      h('div', {class: 'spacer'}),
+      h('div', {class: 'tabs'}, tabs.map(([k, l]) => h('button', {class: tab === k ? 'on' : '', onclick: () => { tab = k; render(); }}, l)))));
+    app.append(h('div', {class: 'toolbar'},
+      h('button', {class: 'btn', onclick: () => { load(); toast('새로 불러왔습니다'); }}, '새로고침'),
+      h('button', {class: 'btn primary', onclick: exportCSV}, '엑셀(CSV)로 내려받기'),
+      h('button', {class: 'btn', onclick: () => window.print()}, '이 화면 인쇄'),
+      D.sheetUrl ? h('a', {class: 'btn', href: D.sheetUrl, target: '_blank', rel: 'noopener', style: 'text-decoration:none'}, '구글 시트 열기') : null,
+      h('div', {class: 'spacer'}),
+      h('button', {class: 'btn sm', onclick: () => { try { sessionStorage.removeItem('upmu-admin'); } catch (e) {} KEY = ''; loginView(); }}, '나가기')));
+    ({list: viewList, cmp: viewCmp, missing: viewMissing, set: viewSet})[tab]();
+  }
+
+  /* ---- 제출 현황 */
+  function viewList() {
+    const all = items(), roster = D.survey.roster || [];
+    const ys = D.years;
+    app.append(h('div', {class: 'kpis'},
+      h('div', {class: 'kpi'}, h('div', {class: 'v'}, all.length + '명'), h('div', {class: 'l'}, '제출')),
+      roster.length ? h('div', {class: 'kpi'}, h('div', {class: 'v'}, rosterStatus().missCount + '명'), h('div', {class: 'l'}, `미제출 (명단 ${roster.length}명 기준)`)) : null,
+      h('div', {class: 'kpi'}, h('div', {class: 'v'}, all.filter(i => (i.count || 1) > 1).length + '명'), h('div', {class: 'l'}, '다시 제출(수정)한 선생님')),
+      h('div', {class: 'kpi'}, h('div', {class: 'v'}, all.filter(i => (i.answers.service || []).length || i.answers.serviceEtc).length + '명'), h('div', {class: 'l'}, '복무 예정 있음'))));
+    const search = h('input', {class: 'f', placeholder: '이름·과목·업무로 찾기', value: q, style: 'max-width:280px;margin-bottom:10px',
+      oninput: ev => { q = ev.target.value; drawRows(); }});
+    app.append(search);
+    const tb = h('tbody');
+    const table = h('div', {class: 'tbl-wrap'}, h('table', {class: 'grid'}, h('thead', {}, h('tr', {},
+      ['성명', '성별', '과목', '총 경력', '본교', '희망 유형 1→2→3', '부장 희망', '담임 희망 · 학년부 업무', '행정업무 희망 1·2·3순위', '복무', '제출'].map(t => h('th', {}, t)))), tb));
+    function drawRows() {
+      tb.innerHTML = '';
+      const k = norm(q);
+      const rows = all.filter(i => !k || norm(JSON.stringify(i.answers)).includes(k));
+      if (!rows.length) tb.append(h('tr', {}, h('td', {colspan: 11, class: 'muted', style: 'text-align:center;padding:30px'}, all.length ? '찾는 선생님이 없습니다' : '아직 제출한 선생님이 없습니다')));
+      rows.forEach(i => { const a = i.answers;
+        tb.append(h('tr', {onclick: () => detail(i)},
+          h('td', {}, h('b', {}, a.name)), h('td', {}, a.gender), h('td', {}, a.subject), h('td', {}, fmtCareer(a.careerTotal)), h('td', {}, fmtCareer(a.careerHere)),
+          h('td', {}, (a.typeRank || []).join(' → ')), h('td', {}, (a.headRank || []).join(', ') || h('span', {class: 'muted'}, '—')),
+          h('td', {class: 'wrap'}, (a.gradeRank || []).map((g, n) => { const t = (a.gradeDuty || {})[g];
+            return h('div', {}, `${n+1}. ${g.replace(' 담임', '')}`, t ? h('span', {class: 'muted'}, ` · ${t.task}${t.etc ? '(직접)' : ''}`) : null); })),
+          h('td', {class: 'wrap'}, (a.dutyRank || []).map((d, n) => h('div', {}, `${n+1}. ${dutyText(d)}`))),
+          h('td', {}, [...(a.service || []), a.serviceEtc ? '기타' : ''].filter(Boolean).map(s => h('span', {class: 'pill'}, s))),
+          h('td', {class: 'muted'}, fmtAt(i.at), (i.count || 1) > 1 ? h('span', {class: 'pill'}, `수정 ${i.count - 1}회`) : null)));
+      });
+    }
+    drawRows(); app.append(table);
+  }
+  function detail(i) {
+    openModal(h('div', {}, h('h3', {}, `${i.answers.name} 선생님 제출 내용`),
+      h('p', {class: 'muted', style: 'margin-top:0'}, `최근 제출 ${fmtAt(i.at)} · 처음 제출 ${fmtAt(i.first)} · 확인번호 ${i.code || ''}`),
+      summaryTable(i.answers, D.years),
+      h('div', {class: 'acts'},
+        h('button', {class: 'btn danger', onclick: async () => {
+          if (!confirm(`${i.answers.name} 선생님의 제출 자료를 삭제할까요?\n(지운 자료는 ${GAS ? '구글 시트의 「기록」 시트에' : 'data/history 폴더에'} 남습니다)`)) return;
+          const r = await api({action: 'delete', key: KEY, file: i.file});
+          if (!r.ok) return alert(r.error);
+          closeModal(); toast('삭제했습니다'); load();
+        }}, '삭제'),
+        h('div', {class: 'spacer'}), h('button', {class: 'btn', onclick: () => window.print()}, '인쇄'), h('button', {class: 'btn primary', onclick: closeModal}, '닫기'))));
+  }
+
+  /* ---- 희망 몰림 현황 */
+  function count(getArr, keyOf) {
+    const m = new Map();
+    items().forEach(i => (getArr(i.answers) || []).slice(0, 3).forEach((v, n) => {
+      const k = keyOf ? keyOf(v) : v; if (!k) return;
+      if (!m.has(k)) m.set(k, {label: v, c: [[], [], []]});
+      m.get(k).c[n].push(i.answers.name);
+    }));
+    return m;
+  }
+  function cmpTable(title, desc, rows, word, capOf) {
+    const t = h('table', {class: 'cmp'}, h('thead', {}, h('tr', {}, h('th', {}, '항목'), capOf ? h('th', {}, '정원') : null,
+      [1, 2, 3].map(n => [h('th', {}, `${n}${word}`), h('th', {}, `${n}${word} 선생님`)]))));
+    const tb = h('tbody'); t.append(tb);
+    rows.forEach(r => {
+      if (r.dept) { tb.append(h('tr', {class: 'dept'}, h('th', {colspan: capOf ? 8 : 7}, r.dept))); return; }
+      const cap = capOf ? capOf(r) : 0;
+      tb.append(h('tr', {}, h('td', {}, h('b', {}, r.label)), capOf ? h('td', {class: 'n'}, cap || 1) : null,
+        r.c.map((names, n) => [h('td', {class: 'n' + (n === 0 && capOf && names.length > (cap || 1) ? ' over' : '')}, names.length || ''),
+          h('td', {class: 'names'}, names.join(', '))])));
+    });
+    return h('section', {class: 'card'}, h('h2', {}, title), desc ? h('p', {class: 'note'}, desc) : null, h('div', {style: 'overflow:auto'}, t));
+  }
+  function viewCmp() {
+    const s = D.survey;
+    const tm = count(a => a.typeRank), hm = count(a => a.headRank), gm = count(a => a.gradeRank);
+    const pick = (m, list) => list.map(x => m.get(x) || {label: x, c: [[], [], []]});
+    app.append(cmpTable('① 희망 유형 (부장 · 담임 · 그 외 업무)', '선생님마다 세 가지를 서로 다른 순위로 골랐습니다.', pick(tm, s.types || ['부서 부장', '담임', '부장, 담임 외 업무']), '순위'));
+    app.append(cmpTable('② 부장 희망 부서', '1희망이 두 명 이상 몰린 부서는 빨간색으로 표시됩니다.', pick(hm, s.heads), '희망', () => 1));
+    app.append(cmpTable('③ 담임 희망 학년', null, pick(gm, s.grades), '희망'));
+    const linked = linkedDepts(s);
+    const groupRows = (depts, m) => {           // 부서 머리줄 + 목록 업무 + 직접 입력 업무
+      const rows = [];
+      depts.forEach(d => {
+        const mine = [...m.entries()].filter(([k]) => k.split('|')[0] === d.dept);
+        if (!d.tasks.length && !mine.length) return;
+        rows.push({dept: d.dept});
+        rows.push(...d.tasks.map(t => { const e = m.get(d.dept + '|' + norm(t.name)); return {label: t.name, cap: t.cap, c: e ? e.c : [[], [], []]}; }));
+        rows.push(...mine.filter(([k]) => !d.tasks.some(t => d.dept + '|' + norm(t.name) === k))
+          .map(([, e]) => ({label: e.task + ' (직접 입력)', cap: 0, c: e.c})).sort((a, b) => b.c[0].length - a.c[0].length));
+      });
+      return rows;
+    };
+    // ④ 학년부 업무 — 「n희망」은 그 학년을 몇 희망으로 골랐는지
+    const gdm = new Map();
+    items().forEach(i => { const a = i.answers;
+      (a.gradeRank || []).slice(0, 3).forEach((g, n) => { const t = (a.gradeDuty || {})[g]; const d = gradeDeptOf(s, g); if (!t || !d) return;
+        const k = d.dept + '|' + norm(t.task); if (!gdm.has(k)) gdm.set(k, {task: t.task, c: [[], [], []]}); gdm.get(k).c[n].push(a.name); }); });
+    const grows = groupRows(s.duties.filter(d => linked.has(d.dept)), gdm);
+    app.append(grows.length ? cmpTable('④ 담임 학년부 업무', '「1희망」 칸은 그 학년을 담임 1희망으로 고르면서 이 업무를 고른 선생님입니다. 1희망 인원이 정원(따로 넣지 않으면 1명)을 넘으면 빨간색.', grows, '희망', r => r.cap)
+      : h('section', {class: 'card'}, h('h2', {}, '④ 담임 학년부 업무'), h('p', {class: 'muted'}, '아직 자료가 없습니다.')));
+    // ⑤ 행정업무
+    const dm = new Map();
+    items().forEach(i => (i.answers.dutyRank || []).slice(0, 3).forEach((d, n) => { if (!d || !d.dept) return;
+      const k = d.dept + '|' + norm(d.task); if (!dm.has(k)) dm.set(k, {task: d.task, c: [[], [], []]}); dm.get(k).c[n].push(i.answers.name); }));
+    const rows = groupRows(s.duties.filter(d => !linked.has(d.dept)), dm);
+    app.append(rows.length ? cmpTable('⑤ 부장·담임 외 희망 업무 (행정업무)', '1순위 인원이 정원을 넘으면 빨간색으로 표시됩니다 (정원을 따로 넣지 않은 업무는 1명으로 봅니다). 직접 입력한 업무는 띄어쓰기를 무시하고 같은 이름끼리 묶었습니다.', rows, '순위', r => r.cap)
+      : h('section', {class: 'card'}, h('h2', {}, '⑤ 부장·담임 외 희망 업무 (행정업무)'), h('p', {class: 'muted'}, '아직 자료가 없습니다.')));
+  }
+
+  /* ---- 미제출자: 명단의 「최영란(영어)」처럼 괄호는 떼고 이름으로 비교, 동명이인은 인원수로 비교 */
+  const baseName = n => String(n || '').replace(/\s*\(.*?\)\s*$/, '').trim();
+  function rosterStatus() {
+    const roster = D.survey.roster || [], groups = new Map(), got = new Map();
+    roster.forEach(n => { const b = baseName(n); if (!groups.has(b)) groups.set(b, []); groups.get(b).push(n); });
+    items().forEach(i => { const b = baseName(i.answers.name); got.set(b, (got.get(b) || 0) + 1); });
+    const miss = []; let missCount = 0;
+    groups.forEach((labels, b) => { const k = got.get(b) || 0; if (k >= labels.length) return;
+      missCount += labels.length - k;
+      if (labels.length === 1) miss.push(labels[0]); else miss.push(`${b} (동명이인 ${labels.length}명 중 ${k}명 제출)`); });
+    const extra = [...got.keys()].filter(b => !groups.has(b));
+    return {roster, miss, missCount, extra};
+  }
+  /* ---- 미제출자 */
+  function viewMissing() {
+    const roster = D.survey.roster || [], sub = items().map(i => i.answers.name);
+    if (!roster.length) {
+      app.append(h('section', {class: 'card'}, h('h2', {}, '교사 명단이 없습니다'), h('p', {class: 'muted'}, '[설정] → 「전체 교사 명단」에 이름을 붙여 넣고 저장하면, 여기에서 아직 제출하지 않은 선생님을 바로 볼 수 있습니다.'),
+        h('button', {class: 'btn primary', onclick: () => { tab = 'set'; render(); }}, '설정으로 가기')));
+      return;
+    }
+    const st = rosterStatus(), miss = st.miss, extra = st.extra;
+    const copy = h('button', {class: 'btn sm', onclick: () => { navigator.clipboard && navigator.clipboard.writeText(miss.join(', ')).then(() => toast('미제출자 이름을 복사했습니다 — 메신저에 붙여 넣으세요')); }}, '이름 복사');
+    app.append(h('section', {class: 'card'}, h('h2', {}, `미제출 ${st.missCount}명`, h('span', {style: 'margin-left:auto'}, copy)),
+      h('p', {class: 'note'}, `명단 ${roster.length}명 중 ${roster.length - st.missCount}명 제출`),
+      miss.length ? h('div', {class: 'chips'}, miss.map(n => h('span', {class: 'chip', style: 'cursor:default'}, n))) : h('p', {}, '모든 선생님이 제출했습니다.')));
+    if (extra.length) app.append(h('section', {class: 'card'}, h('h2', {}, `명단에 없는 이름으로 제출 ${extra.length}명`),
+      h('p', {class: 'note'}, '이름을 잘못 적었거나 명단에 빠진 선생님일 수 있습니다.'), h('div', {class: 'chips'}, extra.map(n => h('span', {class: 'chip', style: 'cursor:default'}, n)))));
+  }
+
+  /* ---- 설정 */
+  /* 부서·업무 편집기: 부서마다 접었다 펼 수 있고, 업무 이름·정원·하는 일을 고칩니다 */
+  function dutyEditor(ED, gradesInput) {
+    const box = h('div', {});
+    const draw = () => {
+      box.innerHTML = '';
+      const grades = gradesInput.value.split(',').map(x => x.trim()).filter(Boolean);
+      ED.forEach((d, di) => {
+        const isGrade = d.dept.endsWith('부') && grades.includes(d.dept.slice(0, -1) + ' 담임');
+        const det = h('details', {class: 'ed-dept'}, h('summary', {}, d.dept || '(이름 없는 부서)', ' ',
+          h('span', {class: 'pill'}, isGrade ? '담임업무 (담임 칸에서 고름)' : '행정업무'), h('span', {class: 'muted', style: 'font-weight:400;font-size:12.5px'}, ` · 업무 ${d.tasks.length}개`)));
+        if (d._open) det.open = true;
+        det.addEventListener('toggle', () => { d._open = det.open; });
+        const inner = h('div', {class: 'in'},
+          h('div', {class: 'inline', style: 'margin-bottom:8px'}, h('b', {}, '부서 이름'),
+            h('input', {class: 'f', value: d.dept, style: 'max-width:200px', onchange: ev => { d.dept = ev.target.value.trim(); draw(); }}),
+            h('button', {class: 'btn sm danger', onclick: () => { if (confirm(`${d.dept} 부서를 목록에서 뺄까요?`)) { ED.splice(di, 1); draw(); } }}, '부서 빼기')),
+          h('div', {class: 'ed-row'}, h('b', {style: 'padding-top:6px'}, '부장'), h('span'),
+            h('textarea', {class: 'f', placeholder: '부장이 하는 일 (선생님 화면에 설명으로 보임)', oninput: ev => { d.headDesc = ev.target.value; }}, d.headDesc || ''), h('span')),
+          h('div', {class: 'ed-row muted', style: 'font-size:12px'}, h('span', {}, '업무 이름'), h('span', {}, '정원'), h('span', {}, '하는 일 (한 줄에 하나)'), h('span')),
+          d.tasks.map((t, ti) => h('div', {class: 'ed-row'},
+            h('input', {class: 'f', value: t.name, oninput: ev => { t.name = ev.target.value; }}),
+            h('input', {class: 'f', type: 'number', min: 0, max: 99, value: t.cap || '', placeholder: '1', oninput: ev => { t.cap = +ev.target.value || 0; }}),
+            h('textarea', {class: 'f', oninput: ev => { t.desc = ev.target.value; }}, t.desc || ''),
+            h('button', {class: 'btn sm danger', title: '이 업무 빼기', onclick: () => { d.tasks.splice(ti, 1); draw(); }}, '✕'))),
+          h('button', {class: 'btn sm', onclick: () => { d.tasks.push({name: '', cap: 0, desc: ''}); d._open = true; draw(); }}, '+ 업무 추가'));
+        det.append(inner); box.append(det);
+      });
+      box.append(h('button', {class: 'btn sm', onclick: () => { const n = prompt('새 부서 이름 (예: 학생안전부)'); if (n && n.trim()) { ED.push({dept: n.trim(), headDesc: '', tasks: [], _open: true}); draw(); } }}, '+ 부서 추가'));
+    };
+    gradesInput.addEventListener('change', draw);
+    draw(); return box;
+  }
+  const splitList = tx => tx.split(/[\n,]/).map(x => x.trim()).filter(Boolean);
+  function viewSet() {
+    const s = D.survey;
+    const F = {
+      schoolYear: h('input', {class: 'f', type: 'number', value: s.schoolYear, style: 'max-width:120px'}),
+      title: h('input', {class: 'f', value: s.title}),
+      intro: h('textarea', {class: 'f', style: 'min-height:60px'}, s.intro),
+      baseDate: h('input', {class: 'f', value: s.baseDate, style: 'max-width:160px'}),
+      open: h('input', {type: 'checkbox', checked: s.open}),
+      deadline: h('input', {class: 'f', type: 'datetime-local', value: s.deadline || '', style: 'max-width:240px'}),
+      distinctDept: h('input', {type: 'checkbox', checked: s.distinctDept}),
+      subjects: h('textarea', {class: 'f', style: 'min-height:60px'}, s.subjects.join(', ')),
+      heads: h('textarea', {class: 'f', style: 'min-height:60px'}, s.heads.join(', ')),
+      grades: h('input', {class: 'f', value: s.grades.join(', ')}),
+
+      roster: h('textarea', {class: 'f', style: 'min-height:120px'}, (s.roster || []).join('\n')),
+    };
+    const lab = (t, sub) => h('label', {}, t, sub ? h('div', {class: 'muted', style: 'font-weight:400;font-size:12px'}, sub) : null);
+    const chk = (el, t) => h('label', {class: 'inline', style: 'cursor:pointer;padding-top:6px'}, el, t);
+    const ED = JSON.parse(JSON.stringify(s.duties));
+    const editor = dutyEditor(ED, F.grades);
+    const save = async () => {
+      const ns = {schoolYear: +F.schoolYear.value, title: F.title.value, intro: F.intro.value, baseDate: F.baseDate.value,
+        open: F.open.checked, deadline: F.deadline.value, distinctDept: F.distinctDept.checked,
+        subjects: splitList(F.subjects.value), heads: splitList(F.heads.value), grades: splitList(F.grades.value),
+        duties: ED.filter(d => d.dept).map(d => ({dept: d.dept, headDesc: d.headDesc || '', tasks: d.tasks.filter(t => String(t.name).trim()).map(t => ({name: String(t.name).trim(), cap: t.cap || 0, desc: t.desc || ''}))})),
+        roster: splitList(F.roster.value)};
+      const r = await api({action: 'save_settings', key: KEY, survey: ns});
+      if (!r.ok) return alert(r.error);
+      toast('저장했습니다 — 선생님 화면은 새로고침하면 바뀝니다'); load();
+    };
+    app.append(h('section', {class: 'card'}, h('h2', {}, '조사 설정'),
+      D.items.length ? h('div', {class: 'banner bad', style: 'margin-top:10px'}, `이미 ${D.items.length}명이 제출했습니다. 부서·업무 이름을 바꾸거나 지우면 그 업무를 고른 제출은 그대로 남지만, 다시 제출할 때 새 목록에서 골라야 합니다.`) : null,
+      h('div', {class: 'set-grid', style: 'margin-top:14px'},
+        lab('학년도'), F.schoolYear,
+        lab('제목'), F.title,
+        lab('안내문', '선생님 화면 맨 위에 보입니다'), F.intro,
+        lab('경력 기준일'), F.baseDate,
+        lab('접수'), h('div', {}, chk(F.open, '접수 열기 (끄면 선생님이 제출할 수 없음)')),
+        lab('마감 일시', '비워 두면 마감 시각 없음'), F.deadline,
+        lab('선택 사항'), h('div', {}, 
+          chk(F.distinctDept, '희망 업무 1~3순위를 서로 다른 부서에서만 고르게 하기')),
+        lab('과목', '쉼표로 구분'), F.subjects,
+        lab('부장 목록', '쉼표로 구분'), F.heads,
+        lab('담임 학년', '쉼표로 구분'), F.grades,
+        lab('부서·업무 목록', '부서 이름을 눌러 펼친 뒤 고칩니다'), h('div', {},
+          h('div', {class: 'note', style: 'margin-top:0'}, '「1학년부」처럼 「담임 학년」 이름(1학년 담임)과 짝이 되는 부서는 담임업무로 쓰여 담임 칸에서만 고를 수 있고, 나머지 부서는 행정업무로 나옵니다. 정원을 비워 두면 1명으로 봅니다. 목록에 없는 업무는 선생님이 「기타(직접 입력)」으로 적을 수 있습니다.'),
+          editor),
+        lab('전체 교사 명단', '미제출자 확인용 · 한 줄에 한 명 (엑셀에서 이름 열을 복사해 붙여 넣어도 됩니다)'), F.roster,
+        h('span'), h('div', {}, h('button', {class: 'btn primary big', onclick: save}, '설정 저장')))));
+  }
+
+  /* ---- 엑셀(CSV) */
+  function exportCSV() {
+    const ys = D.years;
+    const head = ['제출시각', '확인번호', '성명', '성별', '생년월일', '휴대전화', '과목', '총경력', '본교경력', ...ys.map(y => `${y}년 업무`),
+      '희망유형1', '희망유형2', '희망유형3', '부장1희망', '부장2희망', '부장3희망', '담임1희망', '담임1희망 학년부업무', '담임2희망', '담임2희망 학년부업무', '담임3희망', '담임3희망 학년부업무',
+      '희망업무1 부서', '희망업무1', '희망업무2 부서', '희망업무2', '희망업무3 부서', '희망업무3', '예정 복무', '복무 기타', '기타 의견'];
+    const rows = items().map(i => { const a = i.answers, g = (arr, n) => (arr || [])[n] || '';
+      return [i.at, i.code, a.name, a.gender, {raw: `="${a.birth}"`}, a.phone, a.subject, fmtCareer(a.careerTotal), fmtCareer(a.careerHere), ...ys.map(y => (a.past || {})[y] || ''),
+        g(a.typeRank, 0), g(a.typeRank, 1), g(a.typeRank, 2), g(a.headRank, 0), g(a.headRank, 1), g(a.headRank, 2), ...[0, 1, 2].flatMap(n => { const gr = g(a.gradeRank, n), t = gr && (a.gradeDuty || {})[gr]; return [gr, t ? t.task + (t.etc ? ' (직접 입력)' : '') : '']; }),
+        ...[0, 1, 2].flatMap(n => { const d = (a.dutyRank || [])[n] || {}; return [d.dept || '', (d.task || '') + (d.etc ? ' (직접 입력)' : '')]; }),
+        (a.service || []).join(', '), a.serviceEtc || '', a.opinion || ''];
+    });
+    const cell = v => { if (v && v.raw) return '"' + v.raw.replace(/"/g, '""') + '"'; v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v) && !/^010-/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    const csv = '\uFEFF' + [head, ...rows].map(r => r.map(cell).join(',')).join('\r\n');
+    const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+    const d = new Date(), stamp = `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}`;
+    const a = h('a', {href: url, download: `업무분장희망조사_${stamp}.csv`}); document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2000);
+  }
+
+  KEY ? load() : loginView();
+}
+</script>
+</body>
+</html>
