@@ -299,8 +299,25 @@ table.cmp tr.dept th{background:#EDF2DE;color:var(--ink);text-align:left}
   .set-grid{grid-template-columns:1fr}.set-grid > label{padding-top:0}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+/* 제출 내용 인쇄: A4 세로 한 쪽 (인쇄할 때만 body 에 onepage 가 붙음) */
+body.onepage{background:#fff!important}
+body.onepage .noprint,body.onepage .toast,body.onepage .done-box h2,body.onepage .done-box .note{display:none!important}
+body.onepage .app.paper{max-width:none!important;margin:0!important;border:0!important;padding:0!important;font-size:14px;line-height:1.5}
+body.onepage header.top{grid-template-columns:minmax(0,1fr) auto!important;align-items:center;padding:0 0 10px!important}
+body.onepage header.top h1{font-size:23px!important}
+body.onepage .status{min-width:78px!important;font-size:13px!important}
+body.onepage .paper .card{margin:10px 0 0!important}
+body.onepage .done-box{display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:0}
+body.onepage .done-box p{margin:0;order:-1}
+body.onepage .seal{width:74px;height:74px;margin:0;border-width:2px;gap:0;animation:none;box-shadow:none}
+body.onepage .seal b{font-size:19px}
+body.onepage .seal span{font-size:9px}
+body.onepage table.sum{font-size:14px}
+body.onepage table.sum th{width:150px!important}
+body.onepage table.sum th,body.onepage table.sum td{padding:7px 10px!important}
 @media print{
-  body{background:#fff}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  html,body{background:#fff!important}
   .noprint,.bar,.toolbar,.tabs{display:none!important}
   .app.paper{border:0;margin:0;padding:0}
   .card,.tbl-wrap{border:0;padding:0}
@@ -351,7 +368,7 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 function openModal(node) { const b = $('#modalBody'); b.innerHTML = ''; b.append(node); $('#modal').classList.add('on'); }
 function closeModal() { $('#modal').classList.remove('on'); }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
-const fmtCareer = c => c && c.y !== '' && c.y != null ? `${c.y}년 ${c.m || 0}개월` : '';
+const fmtCareer = c => c && ((c.y !== '' && c.y != null) || (c.m !== '' && c.m != null)) ? `${c.y || 0}년 ${c.m || 0}개월` : '';
 const fmtAt = iso => { if (!iso) return ''; const d = new Date(iso); return isNaN(d) ? iso : `${d.getMonth()+1}/${d.getDate()} ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`; };
 const dutyText = d => d && d.dept ? `${d.dept} - ${d.task}${d.etc ? ' (직접 입력)' : ''}` : '';
 /* 「1학년부」 ↔ 「1학년 담임」 처럼 이름이 짝이 되는 부서는 담임 학년의 학년부(담임업무)로 씀 */
@@ -548,9 +565,9 @@ function teacherMain() {
     if (!/^[0-9]{2}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$/.test(A.birth)) put('birth', '생년월일 6자리를 정확히 입력해 주세요. (예: 880101)');
     if (!/^010-\d{3,4}-\d{4}$/.test(A.phone)) put('phone', '올바른 휴대전화 번호를 입력해 주세요. (예: 010-1234-5678)');
     if (!S.subjects.includes(A.subject)) put('subject', '과목을 선택해 주세요.');
-    const okC = c => c.y !== '' && c.m !== '' && +c.y >= 0 && +c.y <= 50 && +c.m >= 0 && +c.m <= 11 && Number.isInteger(+c.y) && Number.isInteger(+c.m);
-    if (!okC(A.careerTotal)) put('careerTotal', '총 경력을 년·개월 모두 입력해 주세요. (개월은 0~11)');
-    if (!okC(A.careerHere)) put('careerHere', '본교 근무경력을 년·개월 모두 입력해 주세요. (개월은 0~11)');
+    const okC = c => (c.y !== '' || c.m !== '') &&   /* 한쪽만 적으면 나머지는 0으로 봄 */ +c.y >= 0 && +c.y <= 50 && +c.m >= 0 && +c.m <= 11 && Number.isInteger(+c.y) && Number.isInteger(+c.m);
+    if (!okC(A.careerTotal)) put('careerTotal', '총 경력을 입력해 주세요. (개월은 0~11)');
+    if (!okC(A.careerHere)) put('careerHere', '본교 근무경력을 입력해 주세요. (개월은 0~11)');
     else if (okC(A.careerTotal) && (+A.careerHere.y * 12 + +A.careerHere.m) > (+A.careerTotal.y * 12 + +A.careerTotal.m)) put('careerHere', '본교 근무경력이 총 경력보다 깁니다.');
     years.forEach(y => { if (!String(A.past[y] || '').trim()) put('past' + y, `${y}년 담당 업무를 입력해 주세요.`); });
     if (A.typeRank.length !== 3) put('typeRank', '세 가지 모두 순서대로 눌러 1~3순위를 정해 주세요.');
@@ -615,7 +632,7 @@ function teacherMain() {
     draw(); return w;
   }
   function career(obj) {
-    const num = (k, max, unit) => h('span', {class: 'inline'}, h('input', {class: 'f num', type: 'number', min: 0, max, step: 1, inputmode: 'numeric', value: obj[k],
+    const num = (k, max, unit) => h('span', {class: 'inline'}, h('input', {class: 'f num', type: 'number', min: 0, max, step: 1, inputmode: 'numeric', placeholder: '0', value: obj[k],
       oninput: ev => { obj[k] = ev.target.value === '' ? '' : String(parseInt(ev.target.value, 10)); changed(); }}), unit);
     return h('div', {class: 'inline'}, num('y', 50, '년'), num('m', 11, '개월'));
   }
@@ -829,6 +846,25 @@ function teacherMain() {
     draftLoaded = false;
     renderDone(ans, r);
   }
+  /* 제출 내용을 A4 세로 한 쪽에 맞춤: 넘치면 넘친 만큼만 줄임 */
+  function fitOnePage() {
+    if (!app.querySelector('.done-box') || document.body.classList.contains('onepage')) return;
+    const mm = 96 / 25.4, W = 186 * mm, H = 266 * mm;           // A4 에서 여백 12mm 씩 뺀 크기
+    document.body.classList.add('onepage');
+    document.head.append(h('style', {id: 'onepageCss'}, '@page{size:A4 portrait;margin:12mm}'));
+    let z = 1;
+    for (;; z -= .02) {
+      app.style.zoom = 1; app.style.width = (W / z) + 'px';
+      if (app.scrollHeight * z <= H || z <= .4) break;
+    }
+    app.style.zoom = z;
+  }
+  function unfitOnePage() {
+    document.body.classList.remove('onepage'); app.style.zoom = ''; app.style.width = '';
+    const c = $('#onepageCss'); if (c) c.remove();
+  }
+  window.addEventListener('beforeprint', fitOnePage);
+  window.addEventListener('afterprint', unfitOnePage);
   function renderDone(ans, r) {
     app.innerHTML = '';
     const d = new Date(r.at), ymd = isNaN(d) ? '' : `${d.getFullYear()}.${d.getMonth() + 1}.${d.getDate()}`;
@@ -839,7 +875,7 @@ function teacherMain() {
       h('h2', {}, r.updated ? '다시 낸 내용으로 바뀌었습니다' : '제출되었습니다'),
       h('p', {class: 'muted'}, `제출 시각 ${fmtAt(r.at)}, 확인번호 `, h('span', {class: 'code'}, r.code)),
       h('div', {class: 'inline noprint', style: 'justify-content:center;margin-top:10px'},
-        h('button', {class: 'btn', onclick: () => window.print()}, '인쇄하기'),
+        h('button', {class: 'btn', onclick: () => { fitOnePage(); window.print(); }}, 'A4 한 장으로 인쇄하기'),
         h('button', {class: 'btn', onclick: () => { A = blank(); confirmed = false; triedSubmit = false; renderForm(); window.scrollTo(0, 0); }}, '처음부터 다시 작성하기')),
       h('p', {class: 'note', style: 'margin-top:14px'}, '고칠 내용이 있으면 처음부터 다시 작성해 같은 성명·생년월일·휴대전화로 내 주세요. 마지막에 낸 내용만 남습니다.'))),
       h('section', {class: 'card'}, summaryTable(ans, years)));
